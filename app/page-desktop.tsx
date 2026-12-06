@@ -751,7 +751,7 @@ function DesktopWalkingSantaCompanion() {
       }`}
     >
       <div className="bg-[#072d1d] text-amber-300 border-2 border-amber-400 text-xs font-black px-3.5 py-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.35)] -mb-3 tracking-wide whitespace-nowrap relative z-20">
-        Merry Christmas • Tap for Splash!
+        Merry Christmas • Tap me! 🥳
       </div>
 
       <div className="relative w-[204px] h-[184px]">

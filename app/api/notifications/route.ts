@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
 import nodemailer from 'nodemailer'
-// @ts-ignore
-import htmlPdf from 'html-pdf-node'
+import juice from 'juice'
+import puppeteer from 'puppeteer-core'
+import chromium from '@sparticuz/chromium'
+
+export const runtime = 'nodejs'
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -10,6 +13,48 @@ const transporter = nodemailer.createTransport({
     pass: process.env.GMAIL_APP_PASSWORD,
   },
 })
+
+function inlineEmailHtml(html: string): string {
+  try {
+    return juice(html, {
+      preserveMediaQueries: true,
+      removeStyleTags: false,
+    })
+  } catch (err) {
+    console.warn('[Email CSS Inline Warning]:', err)
+    return html
+  }
+}
+
+async function generatePdfBufferFromHtml(html: string): Promise<Buffer> {
+  const executablePath =
+    process.env.CHROME_EXECUTABLE_PATH || (await chromium.executablePath())
+
+  const browser = await puppeteer.launch({
+    args: chromium.args,
+    defaultViewport: { width: 1280, height: 720, deviceScaleFactor: 1 },
+    executablePath,
+    headless: true,
+  })
+
+  try {
+    const page = await browser.newPage()
+    await page.setContent(html, { waitUntil: 'load' })
+    const pdfUint8Array = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: {
+        top: '16px',
+        right: '16px',
+        bottom: '16px',
+        left: '16px',
+      },
+    })
+    return Buffer.from(pdfUint8Array)
+  } finally {
+    await browser.close()
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -26,7 +71,7 @@ export async function POST(request: Request) {
         )
       }
 
-      const studentEmailHtmlContent = `
+      const studentEmailRawHtml = `
         <!DOCTYPE html>
         <html>
           <head>
@@ -51,9 +96,7 @@ export async function POST(request: Request) {
               </div>
               <div class="body-content">
                 <h2 style="color: #0A2E1D; margin-top: 0; font-size: 20px;">${subject}</h2>
-                <div class="message-text">
-                  ${message}
-                </div>
+                <div class="message-text">${message}</div>
               </div>
               <div class="footer">
                 <p>&copy; ${new Date().getFullYear()} De-echoi Limited. All rights reserved.<br/>Eze Nvuigwe Avenue, Woji, Port Harcourt, Rivers State.</p>
@@ -65,14 +108,14 @@ export async function POST(request: Request) {
 
       await transporter.sendMail({
         from: `"De-echoi Training Academy" <${process.env.GMAIL_SENDER_EMAIL}>`,
-        to: to,
-        subject: subject,
-        html: studentEmailHtmlContent,
+        to,
+        subject,
+        html: inlineEmailHtml(studentEmailRawHtml),
       })
 
       return NextResponse.json({
         success: true,
-        message: `Student training message successfully dispatched to ${to}`
+        message: `Student training message successfully dispatched to ${to}`,
       })
     }
 
@@ -86,7 +129,7 @@ export async function POST(request: Request) {
         )
       }
 
-      const campaignHtmlContent = `
+      const campaignRawHtml = `
         <!DOCTYPE html>
         <html>
           <head>
@@ -113,9 +156,7 @@ export async function POST(request: Request) {
               <div class="body-content">
                 ${imageUrl ? `<img src="${imageUrl}" class="campaign-banner" alt="Promo Banner" />` : ''}
                 <h2 style="color: #0A2E1D; margin-top: 0; font-size: 20px;">${subject}</h2>
-                <div class="message-text">
-                  ${messageBody}
-                </div>
+                <div class="message-text">${messageBody}</div>
               </div>
               <div class="footer">
                 <p>&copy; ${new Date().getFullYear()} De-echoi Limited. All rights reserved.<br/>Eze Nvuigwe Avenue, Woji, Port Harcourt, Rivers State.</p>
@@ -128,13 +169,13 @@ export async function POST(request: Request) {
       await transporter.sendMail({
         from: `"De-echoi Limited" <${process.env.GMAIL_SENDER_EMAIL}>`,
         to: email,
-        subject: subject,
-        html: campaignHtmlContent,
+        subject,
+        html: inlineEmailHtml(campaignRawHtml),
       })
 
       return NextResponse.json({
         success: true,
-        message: `Promotional campaign email successfully dispatched to ${email}`
+        message: `Promotional campaign email successfully dispatched to ${email}`,
       })
     }
 
@@ -146,8 +187,11 @@ export async function POST(request: Request) {
       )
     }
 
-    const rowsHtml = receipt.items && receipt.items.length > 0
-      ? receipt.items.map((it: any, idx: number) => `
+    const rowsHtml =
+      receipt.items && receipt.items.length > 0
+        ? receipt.items
+            .map(
+              (it: any, idx: number) => `
           <tr>
             <td style="border: 1px solid #e5e5e5; padding: 10px 12px; font-size: 13px;">${idx + 1}</td>
             <td style="border: 1px solid #e5e5e5; padding: 10px 12px; font-size: 13px;"><strong>${it.item_name || 'Item'}</strong> (${it.unit || 'pcs'})</td>
@@ -155,8 +199,10 @@ export async function POST(request: Request) {
             <td style="border: 1px solid #e5e5e5; padding: 10px 12px; font-size: 13px; text-align:right;">₦${Number(it.unit_price || 0).toLocaleString()}</td>
             <td style="border: 1px solid #e5e5e5; padding: 10px 12px; font-size: 13px; text-align:right;"><strong>₦${(Number(it.quantity || 1) * Number(it.unit_price || 0)).toLocaleString()}</strong></td>
           </tr>
-        `).join('')
-      : `<tr><td colspan="5" style="border: 1px solid #e5e5e5; text-align:center; padding:15px; font-size: 13px;">Customer Order Items</td></tr>`
+        `
+            )
+            .join('')
+        : `<tr><td colspan="5" style="border: 1px solid #e5e5e5; text-align:center; padding:15px; font-size: 13px;">Customer Order Items</td></tr>`
 
     const exactTemplateHtml = `
       <!DOCTYPE html>
@@ -235,16 +281,24 @@ export async function POST(request: Request) {
                 <span>Subtotal:</span>
                 <span>₦${Number(receipt.subtotal || 0).toLocaleString()}</span>
               </div>
-              ${Number(receipt.vat_amount || 0) > 0 ? `
+              ${
+                Number(receipt.vat_amount || 0) > 0
+                  ? `
               <div class="totals-row">
                 <span>VAT:</span>
                 <span>₦${Number(receipt.vat_amount || 0).toLocaleString()}</span>
-              </div>` : ''}
-              ${Number(receipt.discount_amount || 0) > 0 ? `
+              </div>`
+                  : ''
+              }
+              ${
+                Number(receipt.discount_amount || 0) > 0
+                  ? `
               <div class="totals-row" style="color: #d97706;">
                 <span>Discount:</span>
                 <span>-₦${Number(receipt.discount_amount || 0).toLocaleString()}</span>
-              </div>` : ''}
+              </div>`
+                  : ''
+              }
               <div class="totals-row grand">
                 <span>Total Amount:</span>
                 <span>₦${Number(receipt.total_amount || 0).toLocaleString()}</span>
@@ -253,11 +307,19 @@ export async function POST(request: Request) {
 
             <div class="signatures">
               <div class="sig-box">
-                ${companyStamp ? `<img src="${companyStamp}" class="stamp-img" alt="Company Stamp" />` : '<div style="height:60px; border: 1px dashed #ccc; display:flex; align-items:center; justify-content:center; font-size:10px; color:#888;">Company Stamp</div>'}
+                ${
+                  companyStamp
+                    ? `<img src="${companyStamp}" class="stamp-img" alt="Company Stamp" />`
+                    : '<div style="height:60px; border: 1px dashed #ccc; display:flex; align-items:center; justify-content:center; font-size:10px; color:#888;">Company Stamp</div>'
+                }
                 <p style="font-size:11px; margin-top:5px; color:#555;">Official Stamp</p>
               </div>
               <div class="sig-box">
-                ${authorizedSignature ? `<img src="${authorizedSignature}" class="sig-img" alt="Authorized Signature" />` : ''}
+                ${
+                  authorizedSignature
+                    ? `<img src="${authorizedSignature}" class="sig-img" alt="Authorized Signature" />`
+                    : ''
+                }
                 <div class="sig-line">Authorized Signature</div>
               </div>
             </div>
@@ -270,9 +332,10 @@ export async function POST(request: Request) {
       </html>
     `
 
-    const pdfFile = await htmlPdf.generatePdf({ content: exactTemplateHtml }, { format: 'A4', printBackground: true })
+    const inlinedInvoiceHtml = inlineEmailHtml(exactTemplateHtml)
+    const pdfFile = await generatePdfBufferFromHtml(inlinedInvoiceHtml)
 
-    const emailHtmlContent = `
+    const emailRawHtml = `
       <div style="font-family: sans-serif; padding: 20px; color: #111; max-width: 600px; margin: 0 auto; background: #f9f9f9; border-radius: 12px;">
         <h2 style="color: #0A2E1D; margin-top: 0;">DEECHOI LIMITED - Order Receipt</h2>
         <p>Dear <strong>${receipt.customer_name}</strong>,</p>
@@ -289,8 +352,8 @@ export async function POST(request: Request) {
     await transporter.sendMail({
       from: `"De-echoi Limited" <${process.env.GMAIL_SENDER_EMAIL}>`,
       to: receipt.customer_email,
-      subject: `Official Order Invoice &amp; Receipt - ${receipt.receipt_number}`,
-      html: emailHtmlContent,
+      subject: `Official Order Invoice & Receipt - ${receipt.receipt_number}`,
+      html: inlineEmailHtml(emailRawHtml),
       attachments: [
         {
           filename: `De-echoi-Invoice-${receipt.receipt_number}.pdf`,
@@ -302,7 +365,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Exact layout PDF invoice successfully attached and dispatched to ${receipt.customer_email}`
+      message: `Exact layout PDF invoice successfully attached and dispatched to ${receipt.customer_email}`,
     })
   } catch (error: any) {
     console.error('Error generating PDF or sending email via Gmail SMTP:', error)
