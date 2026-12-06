@@ -1,6 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
+function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies
+    .getAll()
+    .some(({ name }) => name.startsWith('sb-') || name.includes('supabase'))
+}
+
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
     request: {
@@ -8,12 +14,30 @@ export async function middleware(request: NextRequest) {
     },
   })
 
-  // 1. Safe environment variable retrieval with fallbacks
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key'
+  const pathname = request.nextUrl.pathname
+  const isProtectedAdminRoute =
+    pathname.startsWith('/admin') && pathname !== '/admin/login'
+  const shouldSyncSession =
+    isProtectedAdminRoute || hasSupabaseAuthCookie(request)
 
-  // If real Supabase keys are not set, allow requests through without crashing
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || supabaseUrl.includes('placeholder')) {
+  // Skip remote auth fetch on public routes without an active Supabase session cookie
+  if (!shouldSyncSession) {
+    return response
+  }
+
+  // 1. Safe environment variable retrieval with fallbacks
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+
+  if (
+    !supabaseUrl ||
+    !supabaseAnonKey ||
+    supabaseUrl.includes('placeholder') ||
+    supabaseAnonKey.includes('placeholder')
+  ) {
+    if (isProtectedAdminRoute) {
+      return NextResponse.redirect(new URL('/admin/login', request.url))
+    }
     return response
   }
 
@@ -24,7 +48,9 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
           response = NextResponse.next({
             request: {
               headers: request.headers,
@@ -35,24 +61,43 @@ export async function middleware(request: NextRequest) {
           )
         },
       },
+      global: {
+        // Prevent hanging requests from stalling Edge/sandbox middleware
+        fetch: (input, init) => {
+          const controller = new AbortController()
+          const timeoutId = setTimeout(() => controller.abort(), 5000)
+
+          return fetch(input, {
+            ...init,
+            signal: init?.signal ?? controller.signal,
+          }).finally(() => clearTimeout(timeoutId))
+        },
+      },
     })
 
     // Refresh auth token safely
     const {
       data: { user },
+      error,
     } = await supabase.auth.getUser()
 
+    if (error) {
+      console.warn('[Middleware Auth Warning]:', error.message)
+    }
+
     // Protected Admin Routes: /admin/* (except /admin/login)
-    const pathname = request.nextUrl.pathname
-    if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-      if (!user) {
-        const loginUrl = new URL('/admin/login', request.url)
-        return NextResponse.redirect(loginUrl)
-      }
+    if (isProtectedAdminRoute && !user) {
+      const loginUrl = new URL('/admin/login', request.url)
+      loginUrl.searchParams.set('next', pathname)
+      return NextResponse.redirect(loginUrl)
     }
   } catch (error) {
     // Prevent unhandled Edge Runtime exceptions from throwing a 500 error
     console.warn('[Middleware Error]:', error)
+
+    if (isProtectedAdminRoute) {
+      return NextResponse.redirect(new URL('/admin/login', request.url))
+    }
   }
 
   return response

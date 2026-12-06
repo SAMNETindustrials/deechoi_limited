@@ -26,22 +26,28 @@ import {
   ShieldAlert,
   Info,
   FileText,
-  Fish
+  Fish,
+  MapPin,
+  ChevronDown
 } from 'lucide-react'
 
 interface CutItem {
   name: string
   price: number
+  state_prices?: Record<string, number>
   fixed_count?: number
 }
 
 interface Option {
   name: string
   price_modifier: number
+  state_price_modifiers?: Record<string, number>
   is_available: boolean
   description?: string
+  image_url?: string
   has_counter?: boolean
   unit_price?: number
+  state_unit_prices?: Record<string, number>
   multiplier?: number
   minimum_quantity?: number
   min_quantity?: number
@@ -94,6 +100,10 @@ export default function ProductDetailPage({
   const [isStoreLive, setIsStoreLive] = useState(true)
   const [isTimeValid, setIsTimeValid] = useState(true)
   const [mounted, setMounted] = useState(false)
+  const [selectedState, setSelectedState] = useState<string>('Rivers')
+
+  // Inline Specs Toggle (collapsed by default)
+  const [showSpecs, setShowSpecs] = useState(false)
 
   const [quantity, setQuantity] = useState(1)
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -103,7 +113,6 @@ export default function ProductDetailPage({
   const [selectedCheckboxOptions, setSelectedCheckboxOptions] = useState<Record<string, boolean>>({})
   const [unitCounters, setUnitCounters] = useState<Record<string, number>>({})
   const [selectedCuts, setSelectedCuts] = useState<Record<string, string[]>>({})
-  // New State to manage individual cube / cut quantities when 'has_cubes_count_selection' is enabled
   const [cutCounts, setCutCounts] = useState<Record<string, Record<string, number>>>({})
 
   // Format 24h time to 12h AM/PM for friendly display
@@ -118,6 +127,11 @@ export default function ProductDetailPage({
 
   useEffect(() => {
     setMounted(true)
+
+    const savedState = localStorage.getItem('deechoi_selected_state')
+    if (savedState) {
+      setSelectedState(savedState)
+    }
 
     const checkStoreStatus = async () => {
       const storeStatus = localStorage.getItem('deechoi_storefront_active')
@@ -137,9 +151,18 @@ export default function ProductDetailPage({
     window.addEventListener('storage', checkStoreStatus)
     window.addEventListener('deechoi_store_status_change', checkStoreStatus)
 
+    const handleStateChange = (e: Event) => {
+      const customEvent = e as CustomEvent
+      if (customEvent.detail) {
+        setSelectedState(customEvent.detail)
+      }
+    }
+    window.addEventListener('deechoi_state_changed', handleStateChange as EventListener)
+
     return () => {
       window.removeEventListener('storage', checkStoreStatus)
       window.removeEventListener('deechoi_store_status_change', checkStoreStatus)
+      window.removeEventListener('deechoi_state_changed', handleStateChange as EventListener)
     }
   }, [supabase])
 
@@ -212,6 +235,7 @@ export default function ProductDetailPage({
     try {
       setLoading(true)
       setValidationError(null)
+      setShowSpecs(false)
 
       const { data, error } = await supabase
         .from('store_products')
@@ -274,6 +298,44 @@ export default function ProductDetailPage({
     } finally {
       setLoading(false)
     }
+  }
+
+  const getProductPrice = () => {
+    if (!product) return 0
+    if (selectedState !== 'Rivers' && product.state_prices && product.state_prices[selectedState] !== undefined && product.state_prices[selectedState] !== null) {
+      return Number(product.state_prices[selectedState])
+    }
+    return Number(product.price) || 0
+  }
+
+  const getOptionPrice = (opt: Option) => {
+    if (selectedState !== 'Rivers' && opt.state_price_modifiers && opt.state_price_modifiers[selectedState] !== undefined && opt.state_price_modifiers[selectedState] !== null) {
+      return Number(opt.state_price_modifiers[selectedState])
+    }
+    return opt.price_modifier || 0
+  }
+
+  const getOptionUnitPrice = (opt: Option) => {
+    if (selectedState !== 'Rivers' && opt.state_unit_prices && opt.state_unit_prices[selectedState] !== undefined && opt.state_unit_prices[selectedState] !== null) {
+      return Number(opt.state_unit_prices[selectedState])
+    }
+    return opt.unit_price || opt.price_modifier || 0
+  }
+
+  const getCutPrice = (cutItem: any) => {
+    const basePrice = Number(cutItem.price || 0)
+    if (selectedState !== 'Rivers' && cutItem.state_prices && cutItem.state_prices[selectedState] !== undefined && cutItem.state_prices[selectedState] !== null) {
+      return Number(cutItem.state_prices[selectedState])
+    }
+    return basePrice
+  }
+
+  const isExcludedInCurrentState = () => {
+    if (!product) return false
+    if (selectedState === 'Rivers' && product.exclude_from_base_state) {
+      return true
+    }
+    return false
   }
 
   const isStandaloneGroup = (group: OptionGroup) => {
@@ -425,19 +487,21 @@ export default function ProductDetailPage({
 
   const calculateTotal = () => {
     if (!product) return 0
-    let base = Number(product.price) || 0
+    let base = getProductPrice()
 
     if (Array.isArray(product.customization_options)) {
       product.customization_options.forEach((group: OptionGroup) => {
         if (!group.type || group.type === 'radio') {
           const selectedOpt = selectedRadioOptions[group.name]
           if (selectedOpt && isStandaloneGroup(group)) {
+            const optPrice = getOptionPrice(selectedOpt)
+            const unitPrice = getOptionUnitPrice(selectedOpt)
             if (selectedOpt.has_counter || (selectedOpt.multiplier && selectedOpt.multiplier > 0)) {
               const minimum = getCounterMinimum(selectedOpt)
               const count = Math.max(minimum, unitCounters[selectedOpt.name] || minimum)
-              base = (selectedOpt.unit_price || selectedOpt.price_modifier || 0) * count
+              base = unitPrice * count
             } else {
-              base = selectedOpt.price_modifier || 0
+              base = optPrice
             }
           }
         }
@@ -447,12 +511,14 @@ export default function ProductDetailPage({
         if (!group.type || group.type === 'radio') {
           const selectedOpt = selectedRadioOptions[group.name]
           if (selectedOpt && !isStandaloneGroup(group)) {
+            const optPrice = getOptionPrice(selectedOpt)
+            const unitPrice = getOptionUnitPrice(selectedOpt)
             if (selectedOpt.has_counter || (selectedOpt.multiplier && selectedOpt.multiplier > 0)) {
               const minimum = getCounterMinimum(selectedOpt)
               const count = Math.max(minimum, unitCounters[selectedOpt.name] || minimum)
-              base += (selectedOpt.unit_price || selectedOpt.price_modifier || 0) * count
+              base += unitPrice * count
             } else {
-              base += selectedOpt.price_modifier || 0
+              base += optPrice
             }
           }
         }
@@ -464,14 +530,14 @@ export default function ProductDetailPage({
         if (group.type === 'checkbox') {
           group.options.forEach((opt) => {
             if (selectedCheckboxOptions[opt.name]) {
-              base += opt.price_modifier || 0
+              base += getOptionPrice(opt)
             }
           })
         }
       })
     }
 
-    // Add extra cut prices if applicable (supports standard cuts and cube/cut counts)
+    // Add extra cut prices if applicable (supports standard cuts and cube/cut counts with state pricing)
     let cutsExtraTotal = 0
     if (Array.isArray(product.customization_options)) {
       product.customization_options.forEach((group: OptionGroup) => {
@@ -483,7 +549,7 @@ export default function ProductDetailPage({
               selectedOpt.allowed_cuts.forEach((cutItem: any) => {
                 if (typeof cutItem === 'object' && cutItem !== null) {
                   const cName = cutItem.name
-                  const cPrice = Number(cutItem.price || 0)
+                  const cPrice = getCutPrice(cutItem)
                   const qty = countsMap[cName] || 0
                   if (qty > 0 && cPrice > 0) {
                     cutsExtraTotal += cPrice * qty
@@ -494,8 +560,8 @@ export default function ProductDetailPage({
               const chosenCutNames = selectedCuts[selectedOpt.name] || []
               selectedOpt.allowed_cuts.forEach((cutItem: any) => {
                 if (typeof cutItem === 'object' && cutItem !== null) {
-                  if (chosenCutNames.includes(cutItem.name) && Number(cutItem.price) > 0) {
-                    cutsExtraTotal += Number(cutItem.price)
+                  if (chosenCutNames.includes(cutItem.name) && getCutPrice(cutItem) > 0) {
+                    cutsExtraTotal += getCutPrice(cutItem)
                   }
                 }
               })
@@ -510,6 +576,11 @@ export default function ProductDetailPage({
 
   const handleAddToCart = () => {
     if (!product) return
+
+    if (isExcludedInCurrentState()) {
+      setValidationError(`This product is not available for delivery in ${selectedState} State.`)
+      return
+    }
 
     const minimumQuantity = getMinimumOrderQuantity(product)
 
@@ -568,7 +639,7 @@ export default function ProductDetailPage({
         if (!group.type || group.type === 'radio') {
           const opt = selectedRadioOptions[group.name]
           if (opt) {
-            let modifier = opt.price_modifier || 0
+            let modifier = getOptionPrice(opt)
             let optDisplayName = opt.name
 
             if (opt.has_fixed_cubes) {
@@ -578,7 +649,7 @@ export default function ProductDetailPage({
             if (opt.has_counter || (opt.multiplier && opt.multiplier > 0)) {
               const minimum = getCounterMinimum(opt)
               const count = Math.max(minimum, unitCounters[opt.name] || minimum)
-              modifier = (opt.unit_price || opt.price_modifier || 0) * count
+              modifier = getOptionUnitPrice(opt) * count
               optDisplayName = `${opt.name} (${count} units)`
             }
 
@@ -587,7 +658,7 @@ export default function ProductDetailPage({
               const formattedParts = Object.entries(countsMap)
                 .filter(([_, qty]) => qty > 0)
                 .map(([cName, qty]) => `${cName} x${qty}`)
-              
+
               if (formattedParts.length > 0) {
                 optDisplayName += ` [Parts: ${formattedParts.join(', ')}]`
               }
@@ -595,8 +666,9 @@ export default function ProductDetailPage({
               opt.allowed_cuts?.forEach((c: any) => {
                 if (typeof c === 'object' && c !== null) {
                   const qty = countsMap[c.name] || 0
-                  if (qty > 0 && Number(c.price) > 0) {
-                    modifier += Number(c.price) * qty
+                  const cPrice = getCutPrice(c)
+                  if (qty > 0 && cPrice > 0) {
+                    modifier += cPrice * qty
                   }
                 }
               })
@@ -604,7 +676,7 @@ export default function ProductDetailPage({
               optDisplayName += ` [Parts: ${selectedCuts[opt.name].join(', ')}]`
               opt.allowed_cuts?.forEach((c: any) => {
                 if (typeof c === 'object' && c !== null && selectedCuts[opt.name].includes(c.name)) {
-                  modifier += Number(c.price || 0)
+                  modifier += getCutPrice(c)
                 }
               })
             }
@@ -629,7 +701,7 @@ export default function ProductDetailPage({
                 choiceLabel: opt.name,
                 groupName: group.name,
                 optionName: opt.name,
-                priceModifier: opt.price_modifier || 0,
+                priceModifier: getOptionPrice(opt),
               })
             }
           })
@@ -696,9 +768,10 @@ export default function ProductDetailPage({
     )
   }
 
+  const isExcluded = isExcludedInCurrentState()
   const isOutOfStock = product.in_stock === false || product.is_available === false
   const isTimeBlocked = isStoreLive && product.is_time_bound && !isTimeValid
-  const isUnavailable = isOutOfStock || isTimeBlocked
+  const isUnavailable = isOutOfStock || isTimeBlocked || isExcluded
 
   const minimumQuantity = getMinimumOrderQuantity(product)
   const minimumQuantityEnabled = isMinimumQuantityEnabled(product)
@@ -707,13 +780,16 @@ export default function ProductDetailPage({
   const hasAllergens = Array.isArray(product.allergens) && product.allergens.length > 0
   const hasPrepTime = Boolean(product.preparation_time_minutes)
   const hasStorage = Boolean(product.storage_instructions)
+  const hasAnySpecs = hasPrepTime || hasIngredients || hasAllergens || hasStorage
+
+  const currentProductPrice = getProductPrice()
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] text-[#0A2E1D] font-sans pb-28">
       <StorefrontHeader />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-        <div className="mb-4 sm:mb-6">
+        <div className="mb-4 sm:mb-6 flex items-center justify-between">
           <Link
             href="/#our-menu-section"
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-gray-500 hover:text-[#0A2E1D] transition active:scale-95"
@@ -721,10 +797,15 @@ export default function ProductDetailPage({
             <ArrowLeft className="w-4 h-4" />
             Back to Menu
           </Link>
+
+          <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1 rounded-full text-xs font-bold">
+            <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Delivering to <strong className="text-[#0A2E1D]">{selectedState} State</strong></span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 items-start">
-          
+
           {/* HERO IMAGE */}
           <div className="lg:col-span-6 space-y-4 lg:sticky lg:top-24">
             <div className="relative w-full aspect-[4/3] rounded-3xl overflow-hidden bg-gradient-to-br from-[#072d1d] to-[#041a11] border-2 border-[#EAA823]/30 shadow-2xl group">
@@ -746,7 +827,14 @@ export default function ProductDetailPage({
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/40 pointer-events-none" />
 
-              {isOutOfStock ? (
+              {isExcluded ? (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-30 p-4 text-center">
+                  <span className="bg-red-700 text-white font-black text-xs sm:text-sm px-5 py-2.5 rounded-full uppercase shadow-xl tracking-wider flex items-center gap-2 border border-white/20">
+                    <XCircle className="w-5 h-5" />
+                    Not Available in {selectedState} State
+                  </span>
+                </div>
+              ) : isOutOfStock ? (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/40 z-30">
                   <span className="bg-red-600 text-white font-black text-sm sm:text-base px-5 py-2.5 rounded-full uppercase shadow-xl tracking-wider flex items-center gap-2 border border-white/20">
                     <XCircle className="w-5 h-5" />
@@ -768,7 +856,7 @@ export default function ProductDetailPage({
                     <Sparkles className="w-3 h-3 fill-current" />
                     {product.category || 'Specialty'}
                   </span>
-                  
+
                   {product.is_time_bound && product.menu_section && (
                     <span className="bg-amber-100/95 backdrop-blur-md text-amber-900 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase shadow-xs flex items-center gap-1">
                       <Clock className="w-3 h-3" />
@@ -779,7 +867,7 @@ export default function ProductDetailPage({
               )}
 
               {/* Pre-Order Mode Badge */}
-              {!isStoreLive && mounted && !isOutOfStock && (
+              {!isStoreLive && mounted && !isOutOfStock && !isExcluded && (
                 <div className="absolute top-3.5 right-3.5 z-20">
                   <span className="bg-amber-500 text-[#072d1d] text-xs font-black px-3 py-1.5 rounded-full uppercase shadow-lg flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" />
@@ -808,27 +896,31 @@ export default function ProductDetailPage({
                 <h1 className="text-2xl sm:text-4xl font-black text-[#0A2E1D] leading-tight">
                   {product.name}
                 </h1>
-                {isOutOfStock && (
+                {isExcluded ? (
+                  <span className="bg-red-100 text-red-700 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider flex-shrink-0">
+                    Unavailable in {selectedState}
+                  </span>
+                ) : isOutOfStock ? (
                   <span className="bg-red-100 text-red-700 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider flex-shrink-0">
                     Sold Out
                   </span>
-                )}
+                ) : null}
               </div>
 
               <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
-                {product.description || 'Prepared fresh with premium ingredients from the De-echoi kitchen in Woji, Port Harcourt.'}
+                {product.description || 'Prepared fresh with premium ingredients from the De-echoi kitchen.'}
               </p>
 
               <div className="pt-2 flex items-center justify-between">
                 <span className="text-xs sm:text-sm font-bold text-gray-500 uppercase tracking-wider">
-                  {!isStoreLive && mounted ? 'Pre-Order Price' : 'Starting Price'}
+                  {selectedState !== 'Rivers' ? `${selectedState} State Price` : 'Starting Price'}
                 </span>
                 <span className="text-2xl sm:text-3xl font-black text-[#0A2E1D]">
-                  ₦{Number(product.price).toLocaleString()}
+                  ₦{currentProductPrice.toLocaleString()}
                 </span>
               </div>
 
-              {minimumQuantityEnabled && minimumQuantity > 1 && !isOutOfStock && (
+              {minimumQuantityEnabled && minimumQuantity > 1 && !isUnavailable && (
                 <div className="mt-3 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
                   <ShoppingBag className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <div className="flex flex-col">
@@ -841,375 +933,351 @@ export default function ProductDetailPage({
               )}
             </div>
 
-            {/* RECIPE SPECS, ALLERGENS & STORAGE INFO CARD */}
-            {(hasPrepTime || hasIngredients || hasAllergens || hasStorage) && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 shadow-xs space-y-3.5">
-                <h3 className="text-xs font-black uppercase text-[#0A2E1D] tracking-wider flex items-center gap-1.5 pb-2 border-b border-gray-100">
-                  <Info className="w-4 h-4 text-[#EAA823]" />
-                  <span>Preparation, Ingredients &amp; Storage Specs</span>
-                </h3>
+            {/* INLINE TOGGLE DROPDOWN FOR PREPARATION, INGREDIENTS & STORAGE SPECS */}
+            {hasAnySpecs && (
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowSpecs((prev) => !prev)}
+                  aria-expanded={showSpecs}
+                  className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-gray-50/80 transition cursor-pointer"
+                >
+                  <span className="text-xs font-black uppercase text-[#0A2E1D] tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-[#EAA823]" />
+                    <span>Preparation, Ingredients &amp; Storage Specs</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 transition-transform duration-200 flex-shrink-0 ${
+                      showSpecs ? 'rotate-180 text-[#0A2E1D]' : ''
+                    }`}
+                  />
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  {hasPrepTime && (
-                    <div className="flex items-center gap-2 text-gray-700 bg-gray-50 p-2.5 rounded-xl">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                      <div>
-                        <span className="font-bold block text-[10px] uppercase text-gray-400">Prep Time</span>
-                        <span className="font-extrabold text-[#0A2E1D]">{product.preparation_time_minutes} minutes</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {product.servings && (
-                    <div className="flex items-center gap-2 text-gray-700 bg-gray-50 p-2.5 rounded-xl">
-                      <Users className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div>
-                        <span className="font-bold block text-[10px] uppercase text-gray-400">Serving Size</span>
-                        <span className="font-extrabold text-[#0A2E1D]">{product.servings} Person{product.servings > 1 ? 's' : ''}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {hasIngredients && (
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] font-extrabold uppercase text-gray-400 block">Key Ingredients</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {product.ingredients.map((ing: string, i: number) => (
-                        <span key={i} className="bg-emerald-50 text-emerald-900 border border-emerald-200/60 px-2.5 py-0.5 rounded-lg text-[11px] font-bold">
-                          {ing}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {hasAllergens && (
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] font-extrabold uppercase text-red-500 block flex items-center gap-1">
-                      <ShieldAlert className="w-3.5 h-3.5" /> Allergen Notice
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {product.allergens.map((all: string, i: number) => (
-                        <span key={i} className="bg-red-50 text-red-700 border border-red-200 px-2.5 py-0.5 rounded-lg text-[11px] font-bold">
-                          {all}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {hasStorage && (
-                  <div className="space-y-1 pt-1 border-t border-gray-100 mt-2">
-                    <span className="text-[10px] font-extrabold uppercase text-gray-400 block">Storage Instructions</span>
-                    <p className="text-xs text-gray-700 font-medium italic bg-amber-50/40 p-2.5 rounded-xl border border-amber-200/50">
-                      {product.storage_instructions}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ALERTS */}
-            {isTimeBlocked && (
-              <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-bold flex items-start gap-2 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-black block">Menu Currently Closed</span>
-                  <p className="text-[11px] font-medium leading-relaxed mt-0.5">
-                    This menu is only active between {formatTime(product.available_from)} and {formatTime(product.available_to)}. 
-                    {!isStoreLive ? ' You can still pre-order for tomorrow!' : ''}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {validationError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span className="font-semibold">{validationError}</span>
-              </div>
-            )}
-
-            {/* CUSTOMIZATION OPTIONS & PIECE CUTS */}
-            {!isOutOfStock && Array.isArray(product.customization_options) && product.customization_options.length > 0 && (
-              <div className="space-y-4">
-                {product.customization_options.map((group: OptionGroup, gIdx: number) => {
-                  const isStandalone = isStandaloneGroup(group)
-                  const selectedGroupOpt = selectedRadioOptions[group.name]
-
-                  return (
-                    <div key={gIdx} className={`p-4 sm:p-5 rounded-2xl border transition-all space-y-3 ${isTimeBlocked ? 'bg-gray-100 border-gray-200 opacity-60 pointer-events-none' : 'bg-white border-gray-200 shadow-xs'}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#0A2E1D] uppercase tracking-wider">
-                          {group.name}:
-                        </span>
-                        {group.is_required ? (
-                          <span className="text-[10px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
-                            Required
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-gray-500 font-medium">Optional</span>
-                        )}
-                      </div>
-
-                      {/* RADIO / SINGLE SELECT */}
-                      {(!group.type || group.type === 'radio') && (
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            {group.options.map((opt: Option, oIdx: number) => {
-                              if (opt.is_available === false) return null
-                              const isSelected = selectedRadioOptions[group.name]?.name === opt.name
-                              const showCounter = opt.has_counter || (opt.multiplier && opt.multiplier > 0)
-                              const counterMin = getCounterMinimum(opt)
-                              const currentCount = unitCounters[opt.name] || counterMin
-                              const showCuts = Boolean(opt.has_cuts_selection) && Array.isArray(opt.allowed_cuts) && opt.allowed_cuts.length > 0
-                              const showCubesCount = Boolean(opt.has_cubes_count_selection) && Array.isArray(opt.allowed_cuts) && opt.allowed_cuts.length > 0
-
-                              return (
-                                <div
-                                  key={oIdx}
-                                  onClick={() => handleRadioClick(group, opt)}
-                                  className={`flex flex-col p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                                    isSelected
-                                      ? 'border-[#0A2E1D] bg-[#0A2E1D]/5 shadow-xs'
-                                      : 'border-gray-200 hover:border-gray-300 bg-white'
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${isSelected ? 'border-[#0A2E1D] bg-[#0A2E1D]' : 'border-gray-300 bg-white'}`}>
-                                        {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
-                                      </div>
-                                      <span className="text-xs sm:text-sm font-bold text-[#0A2E1D]">{opt.name}</span>
-                                    </div>
-                                    <span className="text-xs font-black text-[#0A2E1D]">
-                                      {opt.price_modifier > 0 ? `+₦${opt.price_modifier.toLocaleString()}` : opt.unit_price ? `₦${opt.unit_price.toLocaleString()}/unit` : 'Free'}
-                                    </span>
-                                  </div>
-
-                                  {opt.description && (
-                                    <p className="text-[11px] text-gray-500 mt-1 pl-6">{opt.description}</p>
-                                  )}
-
-                                  {/* FIXED CUBES BADGE */}
-                                  {opt.has_fixed_cubes && (
-                                    <div className="mt-2 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                                      Includes {opt.fixed_cubes_count || 4} cubes/pieces
-                                    </div>
-                                  )}
-
-                                  {/* COUNTER / MULTIPLIER CONTROLS */}
-                                  {isSelected && showCounter && (
-                                    <div 
-                                      className="mt-3 pt-3 border-t border-gray-200/70 flex items-center justify-between"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <span className="text-[11px] font-bold text-gray-700">Quantity / Multiplier:</span>
-                                      <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2 py-1 shadow-xs">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleCounterChange(opt, -1)}
-                                          disabled={currentCount <= counterMin}
-                                          className="w-5 h-5 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 disabled:opacity-40 text-gray-700 font-bold"
-                                        >
-                                          <Minus className="w-3 h-3" />
-                                        </button>
-                                        <span className="text-xs font-black text-[#0A2E1D] w-6 text-center">{currentCount}</span>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleCounterChange(opt, 1)}
-                                          className="w-5 h-5 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold"
-                                        >
-                                          <Plus className="w-3 h-3" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {/* CUBES / CUT COUNT (+ BUTTON) SELECTION */}
-                                  {isSelected && showCubesCount && (
-                                    <div 
-                                      className="mt-3 pt-3 border-t border-gray-200/70 space-y-2.5"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <div className="flex items-center justify-between text-[11px]">
-                                        <span className="font-extrabold text-[#0A2E1D] flex items-center gap-1">
-                                          <Fish className="w-3.5 h-3.5 text-emerald-700" />
-                                          {opt.cut_selection_title || 'Select Cut/Pieces & Counts:'}
-                                        </span>
-                                        <span className="text-gray-500 font-medium">
-                                          Total: {Object.values(cutCounts[opt.name] || {}).reduce((a, b) => a + b, 0)}
-                                        </span>
-                                      </div>
-
-                                      <div className="space-y-2 bg-white p-2.5 rounded-xl border border-gray-200">
-                                        {opt.allowed_cuts!.map((cutItem: any, cIdx: number) => {
-                                          const cutName = typeof cutItem === 'string' ? cutItem : cutItem?.name || ''
-                                          const cutPrice = typeof cutItem === 'string' ? 0 : Number(cutItem?.price || 0)
-                                          const currentCutQty = (cutCounts[opt.name] || {})[cutName] || 0
-
-                                          return (
-                                            <div key={cIdx} className="flex items-center justify-between py-1 border-b border-gray-100 last:border-0 text-xs">
-                                              <div>
-                                                <span className="font-bold text-gray-800">{cutName}</span>
-                                                {cutPrice > 0 && <span className="text-emerald-700 font-bold ml-1.5">(+₦{cutPrice})</span>}
-                                              </div>
-                                              <div className="flex items-center gap-2">
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleCutCountChange(opt.name, cutName, -1)}
-                                                  disabled={currentCutQty <= 0}
-                                                  className="w-6 h-6 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40 flex items-center justify-center font-bold text-gray-700 transition"
-                                                >
-                                                  <Minus className="w-3 h-3" />
-                                                </button>
-                                                <span className="font-black w-6 text-center text-xs text-[#0A2E1D]">{currentCutQty}</span>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleCutCountChange(opt.name, cutName, 1)}
-                                                  className="w-6 h-6 rounded-lg bg-[#0A2E1D] text-white hover:bg-[#12422C] flex items-center justify-center font-bold transition shadow-xs"
-                                                >
-                                                  <Plus className="w-3 h-3" />
-                                                </button>
-                                              </div>
-                                            </div>
-                                          )
-                                        })}
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {/* STANDARD CUTS & PIECES SELECTION */}
-                                  {isSelected && showCuts && !opt.has_cubes_count_selection && (
-                                    <div 
-                                      className="mt-3 pt-3 border-t border-gray-200/70 space-y-2"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <div className="flex items-center justify-between text-[11px]">
-                                        <span className="font-bold text-gray-700">{opt.cut_selection_title || 'Select Cut/Pieces:'}</span>
-                                        <span className="text-gray-500 font-medium">
-                                          ({selectedCuts[opt.name]?.length || 0} / {opt.max_cuts_selection || opt.allowed_cuts?.length || 1})
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {opt.allowed_cuts!.map((cutItem: any, cIdx: number) => {
-                                          const cutName = typeof cutItem === 'string' ? cutItem : cutItem?.name || ''
-                                          const cutPrice = typeof cutItem === 'string' ? 0 : Number(cutItem?.price || 0)
-                                          const isCutSelected = (selectedCuts[opt.name] || []).includes(cutName)
-                                          const maxSel = opt.max_cuts_selection || 1
-
-                                          return (
-                                            <button
-                                              key={cIdx}
-                                              type="button"
-                                              onClick={() => toggleCut(opt.name, cutName, maxSel)}
-                                              className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
-                                                isCutSelected
-                                                  ? 'bg-[#0A2E1D] text-white border-[#0A2E1D] shadow-xs'
-                                                  : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-gray-300'
-                                              }`}
-                                            >
-                                              <span>{cutName}</span>
-                                              {cutPrice > 0 && (
-                                                <span className={isCutSelected ? 'text-[#EAA823]' : 'text-emerald-700'}>
-                                                  (+₦{cutPrice.toLocaleString()})
-                                                </span>
-                                              )}
-                                              {isCutSelected && <span>✓</span>}
-                                            </button>
-                                          )
-                                        })}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
+                {showSpecs && (
+                  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 border-t border-gray-100 space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      {hasPrepTime && (
+                        <div className="flex items-center gap-2 text-gray-700">
+                          <Clock className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                          <span>Prep Time: <strong>{product.preparation_time_minutes} mins</strong></span>
                         </div>
                       )}
 
-                      {/* CHECKBOX / MULTI-SELECT */}
-                      {group.type === 'checkbox' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {group.options.map((opt: Option, oIdx: number) => {
-                            if (opt.is_available === false) return null
-                            const isChecked = Boolean(selectedCheckboxOptions[opt.name])
+                      <div className="flex items-center gap-2 text-gray-700">
+                        <Users className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                        <span>Portion: <strong>{product.servings || 1} Person(s)</strong></span>
+                      </div>
+                    </div>
 
-                            return (
+                    {hasIngredients && (
+                      <div className="space-y-1 pt-1">
+                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">Key Ingredients:</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {product.ingredients.map((ing: string, i: number) => (
+                            <span key={i} className="px-2.5 py-0.5 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-md text-[11px] font-bold">
+                              {ing}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {hasAllergens && (
+                      <div className="space-y-1 pt-1">
+                        <span className="text-[10px] font-black text-red-500 uppercase tracking-wider block flex items-center gap-1">
+                          <ShieldAlert className="w-3.5 h-3.5" /> Allergen Warning:
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {product.allergens.map((alg: string, i: number) => (
+                            <span key={i} className="px-2.5 py-0.5 bg-red-50 text-red-900 border border-red-200 rounded-md text-[11px] font-bold">
+                              {alg}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {hasStorage && (
+                      <div className="pt-2 border-t border-gray-100 text-[11px] text-gray-600">
+                        <strong>Storage:</strong> {product.storage_instructions}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* CUSTOMIZATION OPTIONS & GROUPS */}
+            {Array.isArray(product.customization_options) && product.customization_options.length > 0 && (
+              <div className="space-y-6 pt-2">
+                {product.customization_options.map((group: OptionGroup, groupIdx: number) => {
+                  const isRadio = !group.type || group.type === 'radio'
+
+                  return (
+                    <div key={groupIdx} className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-xs space-y-4">
+                      <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                        <h3 className="text-sm sm:text-base font-black text-[#0A2E1D] flex items-center gap-2">
+                          <span>{group.name}</span>
+                          {group.is_required && (
+                            <span className="text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-extrabold uppercase tracking-wide">
+                              Required
+                            </span>
+                          )}
+                        </h3>
+                        <span className="text-[11px] text-gray-400 font-bold uppercase">
+                          {isRadio ? 'Choose One' : 'Optional Add-ons'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {group.options.map((opt: Option, optIdx: number) => {
+                          const isSelectedRadio = isRadio && selectedRadioOptions[group.name]?.name === opt.name
+                          const isSelectedCheckbox = !isRadio && Boolean(selectedCheckboxOptions[opt.name])
+                          const optPrice = getOptionPrice(opt)
+
+                          return (
+                            <div key={optIdx} className="space-y-3">
                               <div
-                                key={oIdx}
-                                onClick={() => toggleCheckboxOption(opt.name)}
-                                className={`flex items-center justify-between p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                                  isChecked
-                                    ? 'border-[#0A2E1D] bg-[#0A2E1D]/5 shadow-xs'
+                                onClick={() => {
+                                  if (isRadio) {
+                                    handleRadioClick(group, opt)
+                                  } else {
+                                    toggleCheckboxOption(opt.name)
+                                  }
+                                }}
+                                className={`flex items-start justify-between p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
+                                  (isRadio ? isSelectedRadio : isSelectedCheckbox)
+                                    ? 'border-[#0A2E1D] bg-emerald-50/70 shadow-sm'
                                     : 'border-gray-200 hover:border-gray-300 bg-white'
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5">
-                                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${isChecked ? 'border-[#0A2E1D] bg-[#0A2E1D] text-white' : 'border-gray-300 bg-white'}`}>
-                                    {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                                <div className="flex items-start gap-3 min-w-0">
+                                  {opt.image_url ? (
+                                    <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-200 flex-shrink-0 bg-gray-100">
+                                      <Image src={opt.image_url} alt={opt.name} fill className="object-cover" />
+                                    </div>
+                                  ) : null}
+
+                                  <div className="min-w-0 space-y-0.5">
+                                    <p className="font-black text-xs sm:text-sm text-[#0A2E1D] truncate">
+                                      {opt.name}
+                                    </p>
+                                    {opt.description && (
+                                      <p className="text-[11px] text-gray-500 leading-tight">
+                                        {opt.description}
+                                      </p>
+                                    )}
+                                    {optPrice > 0 && !isStandaloneGroup(group) && (
+                                      <p className="text-xs font-extrabold text-emerald-800">
+                                        +₦{optPrice.toLocaleString()}
+                                      </p>
+                                    )}
                                   </div>
-                                  <span className="text-xs sm:text-sm font-bold text-[#0A2E1D]">{opt.name}</span>
                                 </div>
-                                <span className="text-xs font-black text-[#0A2E1D]">
-                                  {opt.price_modifier > 0 ? `+₦${opt.price_modifier.toLocaleString()}` : 'Free'}
-                                </span>
+
+                                <div className="flex items-center flex-shrink-0 ml-2">
+                                  {isRadio ? (
+                                    <div
+                                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition ${
+                                        isSelectedRadio ? 'border-[#0A2E1D] bg-[#0A2E1D]' : 'border-gray-300 bg-white'
+                                      }`}
+                                    >
+                                      {isSelectedRadio && <div className="w-2 h-2 rounded-full bg-white" />}
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition ${
+                                        isSelectedCheckbox ? 'border-[#0A2E1D] bg-[#0A2E1D]' : 'border-gray-300 bg-white'
+                                      }`}
+                                    >
+                                      {isSelectedCheckbox && <Check className="w-3.5 h-3.5 text-white" />}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            )
-                          })}
-                        </div>
-                      )}
+
+                              {/* COUNTER MULTIPLIER */}
+                              {isSelectedRadio && (opt.has_counter || (opt.multiplier && opt.multiplier > 0)) && (
+                                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between">
+                                  <div className="space-y-0.5">
+                                    <span className="text-xs font-black text-amber-900">Quantity / Portions</span>
+                                    <span className="text-[10px] text-amber-700 block">
+                                      ₦{getOptionUnitPrice(opt).toLocaleString()} per unit
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCounterChange(opt, -1)}
+                                      className="w-8 h-8 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 flex items-center justify-center font-bold text-amber-900 transition shadow-xs"
+                                    >
+                                      <Minus className="w-3.5 h-3.5" />
+                                    </button>
+                                    <span className="font-black text-sm w-6 text-center text-amber-950">
+                                      {unitCounters[opt.name] || getCounterMinimum(opt)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCounterChange(opt, 1)}
+                                      className="w-8 h-8 rounded-lg bg-[#0A2E1D] text-white hover:bg-[#12422C] flex items-center justify-center font-bold transition shadow-sm"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* PIECE CUTS SELECTION (CUBE/CUT COUNT OR STANDARD) */}
+                              {isSelectedRadio && (opt.has_cuts_selection || opt.has_cubes_count_selection || opt.has_fixed_cuts_matrix) && Array.isArray(opt.allowed_cuts) && (
+                                <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                                      <Fish className="w-4 h-4 text-emerald-700" />
+                                      {opt.cut_selection_title || 'Select Preferred Cut / Parts'}
+                                    </span>
+                                    {opt.has_fixed_cuts_matrix && (
+                                      <span className="text-[10px] bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full font-bold">
+                                        Target: {opt.fixed_total_cuts || 4} total
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {opt.has_cubes_count_selection ? (
+                                    <div className="space-y-2 bg-white p-3 rounded-xl border border-emerald-200">
+                                      {opt.allowed_cuts.map((cutItem: any, cIdx: number) => {
+                                        const cName = typeof cutItem === 'string' ? cutItem : cutItem?.name || ''
+                                        const cPrice = getCutPrice(cutItem)
+                                        const currentMap = cutCounts[opt.name] || {}
+                                        const currentVal = currentMap[cName] || 0
+
+                                        return (
+                                          <div key={cIdx} className="flex items-center justify-between py-1 border-b border-gray-100 last:border-0 text-xs">
+                                            <div>
+                                              <span className="font-bold text-gray-800">{cName}</span>
+                                              {cPrice > 0 && <span className="text-emerald-700 font-bold ml-1.5">(+₦{cPrice})</span>}
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                              <button
+                                                type="button"
+                                                onClick={() => handleCutCountChange(opt.name, cName, -1)}
+                                                className="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-700 transition"
+                                              >
+                                                <Minus className="w-3.5 h-3.5" />
+                                              </button>
+                                              <span className="font-black w-6 text-center text-sm">{currentVal}</span>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleCutCountChange(opt.name, cName, 1)}
+                                                className="w-7 h-7 rounded-lg bg-[#0A2E1D] text-white hover:bg-[#12422C] flex items-center justify-center font-bold transition shadow-sm"
+                                              >
+                                                <Plus className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-2">
+                                      {opt.allowed_cuts.map((cutItem: any, cIdx: number) => {
+                                        const cName = typeof cutItem === 'string' ? cutItem : cutItem?.name || ''
+                                        const cPrice = getCutPrice(cutItem)
+                                        const chosenList = selectedCuts[opt.name] || []
+                                        const isChosen = chosenList.includes(cName)
+                                        const maxLimit = opt.max_cuts_selection || 1
+
+                                        return (
+                                          <button
+                                            key={cIdx}
+                                            type="button"
+                                            onClick={() => toggleCut(opt.name, cName, maxLimit)}
+                                            className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border shadow-2xs ${
+                                              isChosen
+                                                ? 'bg-[#0A2E1D] text-white border-[#0A2E1D]'
+                                                : 'bg-white text-gray-700 border-emerald-300 hover:bg-emerald-100/50'
+                                            }`}
+                                          >
+                                            <span>{cName}</span>
+                                            {cPrice > 0 && (
+                                              <span className={isChosen ? 'text-[#EAA823]' : 'text-emerald-700'}>
+                                                (+₦{cPrice})
+                                              </span>
+                                            )}
+                                          </button>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
                     </div>
                   )
                 })}
               </div>
             )}
 
-            {/* CUSTOMER NOTE / SPECIAL INSTRUCTIONS */}
-            <div className="bg-white p-5 rounded-2xl border border-gray-200 space-y-2 shadow-xs">
-              <label className="text-xs font-black uppercase text-[#0A2E1D] tracking-wider flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-[#EAA823]" /> Special Instructions / Custom Note
-              </label>
+            {/* SPECIAL INSTRUCTIONS */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-xs space-y-3">
+              <h3 className="text-xs sm:text-sm font-black text-[#0A2E1D] uppercase tracking-wider flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-[#EAA823]" />
+                Special Instructions / Note
+              </h3>
               <Textarea
-                rows={3}
+                rows={2}
                 value={customerNote}
                 onChange={(e) => setCustomerNote(e.target.value)}
-                placeholder="Write what you want or what you don't want (e.g., extra pepper, no onions, extra well done)..."
-                className="rounded-xl border-gray-300 text-xs bg-white"
+                placeholder="e.g. Extra pepper, no onions, pack stew separately..."
+                className="rounded-xl border-gray-200 text-xs sm:text-sm font-medium focus:ring-[#0A2E1D] bg-[#FDFBF7]"
               />
             </div>
 
+            {/* VALIDATION ERROR ALERT */}
+            {validationError && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center gap-3 text-red-800 text-xs sm:text-sm font-bold animate-shake">
+                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+                <span>{validationError}</span>
+              </div>
+            )}
+
             {/* QUANTITY & ADD TO CART BAR */}
-            <div className="pt-6 border-t border-gray-200 space-y-4">
+            <div className="bg-white rounded-3xl border-2 border-gray-200 p-4 sm:p-6 shadow-lg space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs sm:text-sm font-bold text-[#0A2E1D] uppercase tracking-wider">
+                <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-gray-700">
                   Quantity
                 </span>
-                <div className="flex items-center gap-3 bg-white border border-gray-300 rounded-full px-4 py-2 shadow-xs">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => handleQuantityChange(-1)}
-                    disabled={quantity <= minimumQuantity}
-                    className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-40 transition"
+                    disabled={isUnavailable || quantity <= minimumQuantity}
+                    className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 disabled:opacity-40 flex items-center justify-center font-bold text-gray-700 transition"
                   >
-                    <Minus className="w-3.5 h-3.5" />
+                    <Minus className="w-4 h-4" />
                   </button>
-                  <span className="text-base font-black text-[#0A2E1D] w-8 text-center">{quantity}</span>
+                  <span className="font-black text-base sm:text-lg w-8 text-center text-[#0A2E1D]">
+                    {quantity}
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleQuantityChange(1)}
-                    className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700 transition"
+                    disabled={isUnavailable}
+                    className="w-9 h-9 rounded-xl bg-[#0A2E1D] text-white hover:bg-[#12422C] disabled:opacity-40 flex items-center justify-center font-bold transition shadow-md"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <div className="flex flex-col">
-                  <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Total Amount</span>
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-wider block">
+                    Total Amount
+                  </span>
                   <span className="text-2xl sm:text-3xl font-black text-[#0A2E1D]">
                     ₦{calculateTotal().toLocaleString()}
                   </span>
@@ -1218,19 +1286,28 @@ export default function ProductDetailPage({
                 <Button
                   onClick={handleAddToCart}
                   disabled={isUnavailable}
-                  className={`font-black rounded-full px-8 py-6 text-sm sm:text-base shadow-xl transition-all cursor-pointer ${
+                  className={`gap-2 font-black rounded-2xl px-6 sm:px-8 py-6 text-sm sm:text-base shadow-xl transition-all cursor-pointer ${
                     isUnavailable
                       ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                      : 'bg-[#0A2E1D] text-white hover:bg-[#EAA823] hover:text-[#0A2E1D] active:scale-95'
+                      : 'bg-[#0A2E1D] text-white hover:bg-[#EAA823] hover:text-[#0A2E1D] hover:scale-[1.02] active:scale-95'
                   }`}
                 >
-                  <ShoppingBag className="w-5 h-5 mr-2" />
-                  {isOutOfStock ? 'Sold Out' : isTimeBlocked ? 'Menu Closed' : !isStoreLive && mounted ? 'Pre-Order Now' : 'Add to Cart'}
+                  <ShoppingBag className="w-5 h-5" />
+                  {isExcluded
+                    ? `Unavailable in ${selectedState}`
+                    : isOutOfStock
+                    ? 'Out of Stock'
+                    : isTimeBlocked
+                    ? 'Menu Closed'
+                    : !isStoreLive && mounted
+                    ? 'Pre-Order Dish'
+                    : 'Add to Cart'}
                 </Button>
               </div>
             </div>
 
           </div>
+
         </div>
       </main>
     </div>

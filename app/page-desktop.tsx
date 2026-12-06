@@ -8,18 +8,18 @@ import { WaitlistCountdownSection } from '@/components/storefront/waitlist-hero'
 import { EventPromoModal } from '@/components/storefront/event-promo-modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Image from 'next/image'
-import { 
-  Search, 
-  Clock, 
-  ShieldCheck, 
-  Headphones, 
-  Leaf, 
-  ChefHat, 
-  Truck, 
+import {
+  Search,
+  Clock,
+  ShieldCheck,
+  Headphones,
+  Leaf,
+  ChefHat,
+  Truck,
   ArrowRight,
   Heart,
   Utensils,
@@ -74,9 +74,9 @@ interface CategoryConfig {
 
 const CATEGORIES: CategoryConfig[] = [
   { name: 'All', icon: <Utensils className="w-4 h-4" /> },
-  { 
-    name: 'Meals', 
-    icon: <Utensils className="w-4 h-4" />, 
+  {
+    name: 'Meals',
+    icon: <Utensils className="w-4 h-4" />,
     image: '/Recipe2.jpg',
     groups: [
       {
@@ -90,9 +90,9 @@ const CATEGORIES: CategoryConfig[] = [
       },
     ]
   },
-  { 
-    name: 'Cakes', 
-    icon: <Cake className="w-4 h-4 text-[#EAA823]" />, 
+  {
+    name: 'Cakes',
+    icon: <Cake className="w-4 h-4 text-[#EAA823]" />,
     image: '/cakes.jpg',
     isCakeRoute: true,
     groups: [
@@ -105,9 +105,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Shawarma', 
-    icon: <span className="text-xs font-bold">🫔</span>, 
+  {
+    name: 'Shawarma',
+    icon: <span className="text-xs font-bold">🫔</span>,
     image: '/shawarma.jpeg',
     groups: [
       {
@@ -120,9 +120,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Pasta', 
-    icon: <span className="text-xs font-bold">🍝</span>, 
+  {
+    name: 'Pasta',
+    icon: <span className="text-xs font-bold">🍝</span>,
     image: '/pasta.jpeg',
     groups: [
       {
@@ -135,9 +135,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Noodles', 
-    icon: <Drumstick className="w-4 h-4" />, 
+  {
+    name: 'Noodles',
+    icon: <Drumstick className="w-4 h-4" />,
     image: '/noodles.jpeg',
     groups: [
       {
@@ -149,9 +149,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Corndogs', 
-    icon: <Pizza className="w-4 h-4" />, 
+  {
+    name: 'Corndogs',
+    icon: <Pizza className="w-4 h-4" />,
     image: '/corndog.webp',
     groups: [
       {
@@ -164,9 +164,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Puff & Cream', 
-    icon: <span className="text-xs font-bold">🍝</span>, 
+  {
+    name: 'Puff & Cream',
+    icon: <span className="text-xs font-bold">🍝</span>,
     image: '/puff_cream.jpeg',
     groups: [
       {
@@ -178,9 +178,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Milky Doughnut', 
-    icon: <Drumstick className="w-4 h-4" />, 
+  {
+    name: 'Milky Doughnut',
+    icon: <Drumstick className="w-4 h-4" />,
     image: '/milky_d.jpg.webp',
     groups: [
       {
@@ -192,9 +192,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Fresh Juice', 
-    icon: <Pizza className="w-4 h-4" />, 
+  {
+    name: 'Fresh Juice',
+    icon: <Pizza className="w-4 h-4" />,
     image: '/fresh_juice.png',
     groups: [
       {
@@ -207,9 +207,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Zobo', 
-    icon: <span className="text-xs font-bold">🍷</span>, 
+  {
+    name: 'Zobo',
+    icon: <span className="text-xs font-bold">🍷</span>,
     image: '/zobo.jpeg',
     groups: [
       {
@@ -221,9 +221,9 @@ const CATEGORIES: CategoryConfig[] = [
       }
     ]
   },
-  { 
-    name: 'Food Kombos', 
-    icon: <Drumstick className="w-4 h-4" />, 
+  {
+    name: 'Food Kombos',
+    icon: <Drumstick className="w-4 h-4" />,
     image: '/kombos.jpeg',
     groups: [
       {
@@ -238,6 +238,689 @@ const CATEGORIES: CategoryConfig[] = [
   },
 ]
 
+function DesktopFallingChristmasLights() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let animationFrameId: number
+    let width = (canvas.width = canvas.parentElement?.clientWidth || window.innerWidth)
+    let height = (canvas.height = canvas.parentElement?.clientHeight || 480)
+
+    const handleResize = () => {
+      if (!canvas) return
+      width = canvas.width = canvas.parentElement?.clientWidth || window.innerWidth
+      height = canvas.height = canvas.parentElement?.clientHeight || 480
+    }
+
+    window.addEventListener('resize', handleResize)
+
+    const colors = [
+      { head: '#60a5fa', tail: 'rgba(59, 130, 246, 0)' },
+      { head: '#fbbf24', tail: 'rgba(245, 158, 11, 0)' },
+      { head: '#34d399', tail: 'rgba(16, 185, 129, 0)' },
+      { head: '#f87171', tail: 'rgba(239, 68, 68, 0)' },
+      { head: '#ffffff', tail: 'rgba(255, 255, 255, 0)' },
+    ]
+
+    interface Streak {
+      x: number
+      y: number
+      length: number
+      speed: number
+      width: number
+      color: { head: string; tail: string }
+    }
+
+    interface Star {
+      x: number
+      y: number
+      radius: number
+      alpha: number
+      delta: number
+    }
+
+    const streakCount = Math.min(44, Math.floor(width / 28))
+    const streaks: Streak[] = Array.from({ length: streakCount }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      length: 34 + Math.random() * 75,
+      speed: 1.0 + Math.random() * 1.8,
+      width: 1.3 + Math.random() * 1.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }))
+
+    const stars: Star[] = Array.from({ length: 56 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 0.7 + Math.random() * 1.3,
+      alpha: Math.random(),
+      delta: 0.015 + Math.random() * 0.02,
+    }))
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height)
+
+      stars.forEach((star) => {
+        star.alpha += star.delta
+        if (star.alpha >= 1 || star.alpha <= 0.15) {
+          star.delta = -star.delta
+        }
+        ctx.beginPath()
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha * 0.75})`
+        ctx.fill()
+      })
+
+      streaks.forEach((s) => {
+        s.y += s.speed
+        if (s.y - s.length > height) {
+          s.y = -15
+          s.x = Math.random() * width
+          s.color = colors[Math.floor(Math.random() * colors.length)]
+        }
+
+        const gradient = ctx.createLinearGradient(s.x, s.y - s.length, s.x, s.y)
+        gradient.addColorStop(0, s.color.tail)
+        gradient.addColorStop(0.75, s.color.head)
+        gradient.addColorStop(1, '#ffffff')
+
+        ctx.beginPath()
+        ctx.strokeStyle = gradient
+        ctx.lineWidth = s.width
+        ctx.lineCap = 'round'
+        ctx.moveTo(s.x, s.y - s.length)
+        ctx.lineTo(s.x, s.y)
+        ctx.stroke()
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(s.x, s.y, s.width * 1.6, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffffff'
+        ctx.shadowColor = s.color.head
+        ctx.shadowBlur = 10
+        ctx.fill()
+        ctx.restore()
+      })
+
+      animationFrameId = requestAnimationFrame(render)
+    }
+
+    render()
+
+    return () => {
+      cancelAnimationFrame(animationFrameId)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
+      aria-hidden="true"
+    />
+  )
+}
+
+function DesktopGlowingSpiralTree() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let animationFrameId: number
+    const width = (canvas.width = 210)
+    const height = (canvas.height = 250)
+
+    const totalDots = 132
+    const turns = 5.2
+    const topY = 24
+    const bottomY = 226
+    const maxRadius = 78
+    const centerX = width / 2
+
+    let phase = 0
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height)
+      phase -= 0.08
+
+      const starPulse = 0.8 + Math.sin(phase * 1.5) * 0.2
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(centerX, topY - 8, 3.4 * starPulse, 0, Math.PI * 2)
+      ctx.fillStyle = '#fef08a'
+      ctx.shadowColor = '#facc15'
+      ctx.shadowBlur = 16
+      ctx.fill()
+      ctx.restore()
+
+      for (let strand = 0; strand < 2; strand++) {
+        const strandOffset = strand * Math.PI
+        const isGreen = strand === 0
+
+        for (let i = 0; i < totalDots; i++) {
+          const progress = i / totalDots
+          const angle = progress * turns * Math.PI * 2 + strandOffset
+          const radius = Math.pow(progress, 0.92) * maxRadius
+
+          const x = centerX + Math.cos(angle) * radius
+          const y = topY + progress * (bottomY - topY) + Math.sin(angle) * (radius * 0.16)
+          const depth = Math.sin(angle)
+
+          const wave = Math.sin(i * 0.28 + phase)
+          const blinkIntensity = Math.max(0.15, (wave + 1) / 2)
+          const depthScale = 0.65 + ((depth + 1) / 2) * 0.55
+
+          const dotRadius = (1.3 + blinkIntensity * 1.5) * depthScale
+          const alpha = (0.25 + blinkIntensity * 0.75) * (depth < 0 ? 0.55 : 1)
+
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(x, y, dotRadius, 0, Math.PI * 2)
+
+          if (isGreen) {
+            ctx.fillStyle =
+              blinkIntensity > 0.78
+                ? `rgba(167, 243, 208, ${alpha})`
+                : `rgba(16, 185, 129, ${alpha})`
+            ctx.shadowColor = '#10b981'
+          } else {
+            ctx.fillStyle =
+              blinkIntensity > 0.78
+                ? `rgba(254, 202, 202, ${alpha})`
+                : `rgba(239, 68, 68, ${alpha})`
+            ctx.shadowColor = '#ef4444'
+          }
+
+          ctx.shadowBlur = blinkIntensity > 0.65 ? 11 : 3
+          ctx.fill()
+          ctx.restore()
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(render)
+    }
+
+    render()
+
+    return () => cancelAnimationFrame(animationFrameId)
+  }, [])
+
+  return (
+    <div className="relative flex items-center justify-center select-none pointer-events-none">
+      <div className="absolute w-32 h-32 bg-emerald-500/15 rounded-full blur-2xl" />
+      <div className="absolute w-28 h-28 bg-red-500/15 rounded-full blur-xl translate-y-4" />
+      <canvas
+        ref={canvasRef}
+        className="w-[180px] h-auto relative z-10 drop-shadow-[0_0_14px_rgba(16,185,129,0.28)]"
+        aria-label="Glowing Spiral Christmas Tree"
+      />
+    </div>
+  )
+}
+
+interface DesktopGiftBurst {
+  id: number
+  dx: number
+  dy: number
+  rot: number
+  boxColor: string
+  ribbonColor: string
+}
+
+interface DesktopFlowerBubbleBurst {
+  id: number
+  dx: number
+  dy: number
+  petalColor: string
+  centerColor: string
+}
+
+function DesktopWalkingSantaCompanion() {
+  const santaGroupRef = useRef<SVGGElement | null>(null)
+  const leftLegRef = useRef<SVGGElement | null>(null)
+  const rightLegRef = useRef<SVGGElement | null>(null)
+  const leftArmRef = useRef<SVGGElement | null>(null)
+  const rightArmRef = useRef<SVGGElement | null>(null)
+
+  const lastScrollYRef = useRef<number>(0)
+  const walkEnergyRef = useRef<number>(0)
+  const danceTimerRef = useRef<number>(0)
+  const burstCounterRef = useRef<number>(1)
+
+  const dragStateRef = useRef<{
+    active: boolean
+    moved: boolean
+    startX: number
+    startY: number
+    originLeft: number
+    originTop: number
+  }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    originLeft: 0,
+    originTop: 0,
+  })
+
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [giftBurst, setGiftBurst] = useState<DesktopGiftBurst[]>([])
+  const [flowerBurst, setFlowerBurst] = useState<DesktopFlowerBubbleBurst[]>([])
+
+  const BOX_W = 204
+  const BOX_H = 212
+
+  useEffect(() => {
+    const clampPos = (left: number, top: number) => {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+      const maxLeft = Math.max(12, vw - BOX_W - 12)
+      const maxTop = Math.max(96, vh - BOX_H - 20)
+      return {
+        left: Math.min(Math.max(12, left), maxLeft),
+        top: Math.min(Math.max(96, top), maxTop),
+      }
+    }
+
+    setPos((prev) => {
+      if (prev) return clampPos(prev.left, prev.top)
+      return clampPos(window.innerWidth - BOX_W - 28, window.innerHeight - BOX_H - 32)
+    })
+
+    const onResize = () => {
+      setPos((prev) => {
+        if (!prev) return null
+        return clampPos(prev.left, prev.top)
+      })
+    }
+
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const triggerChampionSplash = () => {
+    danceTimerRef.current = 1.25
+
+    const boxPalette = [
+      { box: '#ef4444', ribbon: '#facc15' },
+      { box: '#10b981', ribbon: '#fef08a' },
+      { box: '#3b82f6', ribbon: '#f8fafc' },
+      { box: '#f59e0b', ribbon: '#dc2626' },
+      { box: '#ec4899', ribbon: '#fde047' },
+    ]
+    const flowerPalette = [
+      { petal: '#f472b6', center: '#fde047' },
+      { petal: '#c084fc', center: '#fef08a' },
+      { petal: '#fb7185', center: '#fef9c3' },
+      { petal: '#38bdf8', center: '#fef08a' },
+      { petal: '#fbbf24', center: '#ffffff' },
+      { petal: '#34d399', center: '#fef08a' },
+    ]
+
+    const baseId = burstCounterRef.current
+    burstCounterRef.current += 40
+
+    const giftAngles = [-175, -150, -125, -100, -75, -45, -20, 15]
+    const newGifts: DesktopGiftBurst[] = giftAngles.map((deg, idx) => {
+      const palette = boxPalette[idx % boxPalette.length]
+      const rad = (deg * Math.PI) / 180
+      const distance = 125 + (idx % 3) * 55 + Math.random() * 35
+      return {
+        id: baseId + idx,
+        dx: Math.cos(rad) * distance,
+        dy: Math.sin(rad) * distance - 24,
+        rot: (Math.random() - 0.5) * 140,
+        boxColor: palette.box,
+        ribbonColor: palette.ribbon,
+      }
+    })
+
+    const flowerAngles = [-185, -162, -138, -114, -90, -66, -42, -18, 8, 28, -152, -82]
+    const newFlowers: DesktopFlowerBubbleBurst[] = flowerAngles.map((deg, idx) => {
+      const palette = flowerPalette[idx % flowerPalette.length]
+      const rad = (deg * Math.PI) / 180
+      const distance = 140 + (idx % 4) * 52 + Math.random() * 40
+      return {
+        id: baseId + 15 + idx,
+        dx: Math.cos(rad) * distance,
+        dy: Math.sin(rad) * distance - 30,
+        petalColor: palette.petal,
+        centerColor: palette.center,
+      }
+    })
+
+    setGiftBurst(newGifts)
+    setFlowerBurst(newFlowers)
+
+    window.setTimeout(() => {
+      setGiftBurst((prev) => prev.filter((item) => !newGifts.some((g) => g.id === item.id)))
+      setFlowerBurst((prev) => prev.filter((item) => !newFlowers.some((f) => f.id === item.id)))
+    }, 1850)
+  }
+
+  useEffect(() => {
+    let animationFrameId: number
+    let stepCycle = 0
+
+    const handleScroll = () => {
+      const currentY = window.scrollY || window.pageYOffset || 0
+      const delta = Math.abs(currentY - lastScrollYRef.current)
+      lastScrollYRef.current = currentY
+      walkEnergyRef.current = Math.min(2.0, walkEnergyRef.current + Math.min(1.0, delta * 0.025))
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+
+    const animate = () => {
+      walkEnergyRef.current *= 0.92
+      if (danceTimerRef.current > 0) {
+        danceTimerRef.current = Math.max(0, danceTimerRef.current - 0.0065)
+      }
+
+      const isDancing = danceTimerRef.current > 0
+      const speed = 0.055 + walkEnergyRef.current * 0.14 + (isDancing ? 0.18 : 0)
+      stepCycle += speed
+
+      const bobY =
+        Math.abs(Math.sin(stepCycle * 2)) * (3.2 + walkEnergyRef.current * 2.4 + (isDancing ? 6 : 0))
+      const swayX = isDancing ? Math.sin(stepCycle * 1.5) * 7 : 0
+      const tilt = isDancing
+        ? Math.sin(stepCycle * 2) * 7.5
+        : Math.sin(stepCycle) * (2.2 + walkEnergyRef.current * 1.6)
+      const legOffset = Math.sin(stepCycle * 2) * (3.6 + walkEnergyRef.current * 2.8 + (isDancing ? 3.5 : 0))
+
+      if (santaGroupRef.current) {
+        santaGroupRef.current.setAttribute(
+          'transform',
+          `translate(${102 + swayX}, ${156 - bobY}) rotate(${tilt})`
+        )
+      }
+
+      if (leftLegRef.current) {
+        leftLegRef.current.setAttribute('transform', `translate(0, ${legOffset})`)
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.setAttribute('transform', `translate(0, ${-legOffset})`)
+      }
+
+      if (leftArmRef.current && rightArmRef.current) {
+        if (isDancing) {
+          const wave = Math.sin(stepCycle * 5) * 26
+          leftArmRef.current.setAttribute('transform', `rotate(${-30 - wave}, -16, -32)`)
+          rightArmRef.current.setAttribute('transform', `rotate(${30 + wave}, 16, -32)`)
+        } else {
+          leftArmRef.current.setAttribute('transform', 'rotate(0, -16, -32)')
+          rightArmRef.current.setAttribute('transform', 'rotate(0, 16, -32)')
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(animate)
+    }
+
+    animate()
+
+    return () => {
+      cancelAnimationFrame(animationFrameId)
+      window.removeEventListener('scroll', handleScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onWindowPointerMove = (e: PointerEvent) => {
+      const ds = dragStateRef.current
+      if (!ds.active) return
+
+      const dx = e.clientX - ds.startX
+      const dy = e.clientY - ds.startY
+
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        ds.moved = true
+      }
+
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const nextLeft = Math.min(Math.max(12, ds.originLeft + dx), Math.max(12, vw - BOX_W - 12))
+      const nextTop = Math.min(Math.max(96, ds.originTop + dy), Math.max(96, vh - BOX_H - 20))
+
+      setPos({ left: nextLeft, top: nextTop })
+    }
+
+    const onWindowPointerUp = () => {
+      const ds = dragStateRef.current
+      if (!ds.active) return
+
+      const wasTap = !ds.moved
+      ds.active = false
+      setIsDragging(false)
+
+      if (wasTap) {
+        triggerChampionSplash()
+      }
+    }
+
+    window.addEventListener('pointermove', onWindowPointerMove)
+    window.addEventListener('pointerup', onWindowPointerUp)
+    window.addEventListener('pointercancel', onWindowPointerUp)
+
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerUp)
+      window.removeEventListener('pointercancel', onWindowPointerUp)
+    }
+  }, [])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pos) return
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originLeft: pos.left,
+      originTop: pos.top,
+    }
+    setIsDragging(true)
+  }
+
+  if (!pos) return null
+
+  return (
+    <div
+      onPointerDown={handlePointerDown}
+      style={{
+        left: `${pos.left}px`,
+        top: `${pos.top}px`,
+        touchAction: 'none',
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label="Drag Santa or tap for a big Christmas gift and flower splash"
+      className={`fixed z-30 select-none flex flex-col items-center cursor-grab active:cursor-grabbing transition-transform duration-150 ${
+        isDragging ? 'scale-105' : 'hover:scale-[1.03]'
+      }`}
+    >
+      <div className="bg-[#072d1d] text-amber-300 border-2 border-amber-400 text-xs font-black px-3.5 py-1 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.35)] -mb-3 tracking-wide whitespace-nowrap relative z-20">
+        Merry Christmas • Tap for Splash!
+      </div>
+
+      <div className="relative w-[204px] h-[184px]">
+        <svg
+          viewBox="0 0 204 184"
+          width={204}
+          height={184}
+          className="w-full h-full drop-shadow-[0_12px_24px_rgba(0,0,0,0.42)] overflow-visible relative z-10"
+          aria-hidden="true"
+        >
+          <ellipse cx="102" cy="166" rx="36" ry="7" fill="rgba(7, 45, 29, 0.42)" />
+
+          <g ref={santaGroupRef} transform="translate(102, 156)">
+            <g ref={leftLegRef}>
+              <rect
+                x="-15"
+                y="-11"
+                width="12.5"
+                height="14"
+                rx="4"
+                fill="#4a2511"
+                stroke="#1c0d05"
+                strokeWidth="1.5"
+              />
+              <rect x="-15.5" y="-13.5" width="13.5" height="4" rx="2" fill="#ffffff" />
+            </g>
+            <g ref={rightLegRef}>
+              <rect
+                x="2.5"
+                y="-11"
+                width="12.5"
+                height="14"
+                rx="4"
+                fill="#4a2511"
+                stroke="#1c0d05"
+                strokeWidth="1.5"
+              />
+              <rect x="2" y="-13.5" width="13.5" height="4" rx="2" fill="#ffffff" />
+            </g>
+
+            <rect
+              x="-20"
+              y="-43"
+              width="40"
+              height="32"
+              rx="13"
+              fill="#dc2626"
+              stroke="#7f1d1d"
+              strokeWidth="1.8"
+            />
+            <rect x="-2.4" y="-42" width="4.8" height="30" fill="#ffffff" />
+            <rect x="-21.5" y="-15" width="43" height="5.5" rx="2.75" fill="#ffffff" />
+
+            <rect x="-20.5" y="-26" width="41" height="6.5" fill="#2c1306" />
+            <rect
+              x="-5.5"
+              y="-26.8"
+              width="11"
+              height="8"
+              rx="1.5"
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="2.5"
+            />
+
+            <g ref={leftArmRef}>
+              <path
+                d="M -17 -35 Q -27 -23 -9 -28"
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth="7.5"
+                strokeLinecap="round"
+              />
+              <circle cx="-9" cy="-28" r="4.5" fill="#fbcfe8" stroke="#9d174d" strokeWidth="1.2" />
+            </g>
+
+            <g ref={rightArmRef}>
+              <path
+                d="M 17 -35 Q 27 -23 9 -28"
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth="7.5"
+                strokeLinecap="round"
+              />
+              <circle cx="9" cy="-28" r="4.5" fill="#fbcfe8" stroke="#9d174d" strokeWidth="1.2" />
+            </g>
+
+            <circle cx="0" cy="-28.5" r="3.4" fill="#fb7185" />
+
+            <circle
+              cx="0"
+              cy="-55"
+              r="15"
+              fill="#fbcfe8"
+              stroke="#9d174d"
+              strokeWidth="1.5"
+            />
+            <circle cx="-8.5" cy="-52.5" r="3.6" fill="rgba(244, 114, 182, 0.65)" />
+            <circle cx="8.5" cy="-52.5" r="3.6" fill="rgba(244, 114, 182, 0.65)" />
+            <circle cx="0" cy="-53.5" r="3.5" fill="#fb7185" />
+
+            <circle cx="-5.5" cy="-57.5" r="2.4" fill="#0f172a" />
+            <circle cx="5.5" cy="-57.5" r="2.4" fill="#0f172a" />
+
+            <path d="M -14.5 -47.5 A 14.5 14.5 0 0 0 14.5 -47.5 Z" fill="#ffffff" />
+            <circle cx="-7" cy="-49" r="6.5" fill="#ffffff" />
+            <circle cx="7" cy="-49" r="6.5" fill="#ffffff" />
+
+            <path
+              d="M -15.5 -64.5 Q 0 -90 22 -67 L 15 -62 Z"
+              fill="#dc2626"
+              stroke="#7f1d1d"
+              strokeWidth="1.5"
+            />
+            <rect x="-17" y="-68" width="34" height="6.5" rx="3.25" fill="#ffffff" />
+            <circle cx="23.5" cy="-66.5" r="5.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+          </g>
+        </svg>
+
+        {giftBurst.map((gift) => (
+          <div
+            key={gift.id}
+            style={
+              {
+                '--dx': `${gift.dx}px`,
+                '--dy': `${gift.dy}px`,
+                '--rot': `${gift.rot}deg`,
+              } as React.CSSProperties
+            }
+            className="desktop-santa-gift-splash pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40"
+          >
+            <svg viewBox="0 0 32 32" width={36} height={36} className="drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]">
+              <rect x="4" y="9" width="24" height="20" rx="3.5" fill={gift.boxColor} stroke="#ffffff" strokeWidth="1.2" />
+              <rect x="14.5" y="9" width="3" height="20" fill={gift.ribbonColor} />
+              <rect x="4" y="17.5" width="24" height="3" fill={gift.ribbonColor} />
+              <circle cx="12" cy="7" r="3.4" fill="none" stroke={gift.ribbonColor} strokeWidth="2.2" />
+              <circle cx="20" cy="7" r="3.4" fill="none" stroke={gift.ribbonColor} strokeWidth="2.2" />
+            </svg>
+          </div>
+        ))}
+
+        {flowerBurst.map((bubble) => (
+          <div
+            key={bubble.id}
+            style={
+              {
+                '--dx': `${bubble.dx}px`,
+                '--dy': `${bubble.dy}px`,
+              } as React.CSSProperties
+            }
+            className="desktop-santa-flower-splash pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40"
+          >
+            <svg viewBox="0 0 36 36" width={38} height={38} className="drop-shadow-[0_6px_12px_rgba(0,0,0,0.25)]">
+              <circle cx="18" cy="18" r="15.5" fill="rgba(255,255,255,0.45)" stroke="#ffffff" strokeWidth="1.6" />
+              <circle cx="12.5" cy="12.5" r="3.2" fill="rgba(255,255,255,0.9)" />
+              <circle cx="18" cy="11" r="3.6" fill={bubble.petalColor} />
+              <circle cx="24" cy="15.5" r="3.6" fill={bubble.petalColor} />
+              <circle cx="21.5" cy="22.5" r="3.6" fill={bubble.petalColor} />
+              <circle cx="14.5" cy="22.5" r="3.6" fill={bubble.petalColor} />
+              <circle cx="12" cy="15.5" r="3.6" fill={bubble.petalColor} />
+              <circle cx="18" cy="18" r="3.4" fill={bubble.centerColor} />
+            </svg>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function DesktopHomePage() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -251,7 +934,7 @@ export default function DesktopHomePage() {
 
   // Storefront live vs Pre-Order state
   const [isStoreLive, setIsStoreLive] = useState(true)
-  
+
   // Kitchen Maintenance Mode state
   const [kitchenMaintenanceActive, setKitchenMaintenanceActive] = useState(false)
   const [maintenanceModalOpen, setMaintenanceModalOpen] = useState(false)
@@ -289,7 +972,7 @@ export default function DesktopHomePage() {
         setKitchenMaintenanceActive(maintenanceStatus === 'true')
       }
     }
-    
+
     checkStoreStatus()
     window.addEventListener('storage', checkStoreStatus)
     window.addEventListener('deechoi_store_status_change', checkStoreStatus)
@@ -539,8 +1222,7 @@ export default function DesktopHomePage() {
   const activeCategoryConfig = CATEGORIES.find((c) => c.name === activeHoverCategory)
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-[#0A2E1D] font-sans">
-      
+    <div className="min-h-screen bg-[#FDFBF7] text-[#0A2E1D] font-sans relative">
       <EventPromoModal />
 
       <StorefrontHeader />
@@ -562,7 +1244,6 @@ export default function DesktopHomePage() {
       {/* Mr. Tell AI Concierge & Knowledge Search Bar */}
       <section className="bg-gradient-to-r from-[#041a11] via-[#072d1d] to-[#041a11] border-b border-[#EAA823]/30 py-3 text-white relative z-30 shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-2.5">
-          
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 flex-shrink-0">
               <div className="w-8 h-8 rounded-xl bg-[#EAA823] text-[#072d1d] flex items-center justify-center font-black shadow-md">
@@ -660,38 +1341,43 @@ export default function DesktopHomePage() {
               🍷 Health Benefits of Zobo
             </button>
           </div>
-
         </div>
       </section>
 
       <WaitlistCountdownSection />
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-[#0A2E1D] text-white pt-8 pb-16 lg:pb-24 rounded-none">
+      {/* Christmas Hero Section */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#0A2E1D] via-[#072517] to-[#04180f] text-white pt-8 pb-16 lg:pb-24 rounded-none">
+        <DesktopFallingChristmasLights />
         <div className="absolute inset-0 opacity-10 pointer-events-none bg-[radial-gradient(#EAA823_1px,transparent_1px)] [background-size:16px_16px]" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 bg-[#12422C] text-[#EAA823] px-4 py-2 rounded-full border border-[#EAA823]/20 text-sm font-semibold">
-                <Truck className="w-4 h-4 text-[#EAA823]" />
-                <span>Fast Delivery Across Port Harcourt</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center gap-2 bg-[#12422C] text-[#EAA823] px-4 py-2 rounded-full border border-[#EAA823]/20 text-sm font-semibold">
+                  <Truck className="w-4 h-4 text-[#EAA823]" />
+                  <span>Fast Delivery Across Port Harcourt</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 bg-red-600/30 border border-red-400/40 backdrop-blur-sm rounded-full px-3.5 py-2 text-xs font-bold text-amber-200">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Christmas Special</span>
+                </div>
               </div>
 
               <h1 className="text-5xl lg:text-7xl font-extrabold tracking-tight leading-[1.1]">
                 Fastest <br />
-                <span className="text-[#EAA823]">Delivery</span> & <br />
+                <span className="text-[#EAA823]">Delivery</span> &amp; <br />
                 Easy <span className="text-[#EAA823]">Pickup.</span>
               </h1>
 
               <p className="text-gray-300 text-lg max-w-lg leading-relaxed">
-                Explore our full culinary menu during the 10-day launch countdown. Join the VIP waitlist for exclusive opening vouchers.
+                Celebrate Christmas with freshly prepared meals and treats delivered across Port Harcourt. Join the VIP waitlist for exclusive opening vouchers.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Button 
-                  onClick={scrollToMenu} 
+                <Button
+                  onClick={scrollToMenu}
                   className="bg-[#0A2E1D] border-2 border-[#EAA823] text-white hover:bg-[#EAA823] hover:text-[#0A2E1D] px-8 py-6 rounded-full font-bold text-base flex items-center gap-3 transition-all duration-300 shadow-lg cursor-pointer"
                 >
                   Explore Food Menu
@@ -700,7 +1386,7 @@ export default function DesktopHomePage() {
                   </span>
                 </Button>
 
-                <Button 
+                <Button
                   onClick={() => router.push('/cakes')}
                   variant="outline"
                   className="bg-white text-[#0A2E1D] hover:bg-gray-100 border-none px-8 py-6 rounded-full font-bold text-base flex items-center gap-2 shadow-md cursor-pointer"
@@ -721,7 +1407,7 @@ export default function DesktopHomePage() {
                   <div className="p-2.5 bg-[#12422C] rounded-full text-[#EAA823]">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-semibold text-gray-200">Safe & Secure Payments</span>
+                  <span className="text-xs font-semibold text-gray-200">Safe &amp; Secure Payments</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-[#12422C] rounded-full text-[#EAA823]">
@@ -732,21 +1418,23 @@ export default function DesktopHomePage() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative flex justify-center items-center">
-              <div className="relative w-full max-w-lg aspect-square">
+            <div className="lg:col-span-6 relative flex flex-col justify-center items-center">
+              <div className="relative w-full max-w-lg aspect-square flex flex-col items-center justify-center">
                 <div className="absolute inset-0 bg-[#EAA823] rounded-full opacity-20 filter blur-3xl transform scale-90" />
                 <div className="absolute inset-4 border-2 border-dashed border-[#EAA823]/40 rounded-full animate-spin-slow" />
-                <img 
-                  src="/images/hero-delivery.png" 
-                  alt="De-echoi Delivery Rider" 
-                  className="relative z-10 w-full h-full object-contain drop-shadow-2xl"
-                  onError={(e) => {
-                    e.currentTarget.src = '/mobile_bike.png'
-                  }}
-                />
+                <div className="relative z-10 flex flex-col items-center justify-center">
+                  <DesktopGlowingSpiralTree />
+                  <img
+                    src="/images/hero-delivery.png"
+                    alt="De-echoi Delivery Rider"
+                    className="w-56 h-56 object-contain drop-shadow-2xl -mt-4"
+                    onError={(e) => {
+                      e.currentTarget.src = '/mobile_bike.png'
+                    }}
+                  />
+                </div>
               </div>
             </div>
-
           </div>
         </div>
       </section>
@@ -776,7 +1464,7 @@ export default function DesktopHomePage() {
       </section>
 
       {/* Category Navigation Bar */}
-      <section 
+      <section
         className="py-6 bg-white border-b border-gray-100 sticky top-20 z-40 shadow-sm w-full"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => {
@@ -787,7 +1475,6 @@ export default function DesktopHomePage() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-4">
-
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-extrabold text-[#0A2E1D]">Browse Categories</h3>
@@ -806,7 +1493,7 @@ export default function DesktopHomePage() {
               </div>
             </div>
 
-            <div 
+            <div
               ref={categoryScrollRef}
               className="w-full max-w-full overflow-x-auto pb-3 pt-1 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent no-scrollbar"
             >
@@ -829,7 +1516,7 @@ export default function DesktopHomePage() {
                       <button
                         onClick={() => handleCategorySelect(cat.name)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 border cursor-pointer ${
-                          cat.isCakeRoute 
+                          cat.isCakeRoute
                             ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
                             : isSelected || isHovered
                             ? 'bg-[#0A2E1D] text-[#EAA823] border-[#0A2E1D] shadow-md'
@@ -872,7 +1559,7 @@ export default function DesktopHomePage() {
                       <button
                         onClick={() => handleCategorySelect(cat.name)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 border cursor-pointer ${
-                          cat.isCakeRoute 
+                          cat.isCakeRoute
                             ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
                             : isSelected || isHovered
                             ? 'bg-[#0A2E1D] text-[#EAA823] border-[#0A2E1D] shadow-md'
@@ -992,12 +1679,10 @@ export default function DesktopHomePage() {
       {/* Food Menu Listing */}
       <section className="py-16 scroll-mt-24" id="our-menu-section">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-
           {mrTellAnswer && (
             <div className="relative overflow-hidden bg-gradient-to-br from-[#072d1d] via-[#0a3a26] to-[#041a11] text-white p-6 rounded-3xl border-2 border-[#EAA823]/50 shadow-2xl space-y-4 animate-in fade-in slide-in-from-top-3 duration-300">
-              
               <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/10 overflow-hidden">
-                <div 
+                <div
                   className="h-full bg-gradient-to-r from-[#EAA823] to-amber-300"
                   style={{ animation: 'shrink 20s linear forwards' }}
                 />
@@ -1082,7 +1767,7 @@ export default function DesktopHomePage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {filteredProducts.map((product) => (
-                <div 
+                <div
                   key={product.id}
                   onClick={(e) => {
                     // STOP propagation so ProductCard's internal click doesn't trigger separately
@@ -1117,6 +1802,9 @@ export default function DesktopHomePage() {
           )}
         </div>
       </section>
+
+      {/* Draggable & Scroll-Walking Santa Companion with Champion Splash */}
+      <DesktopWalkingSantaCompanion />
 
       {/* Only render product detail modal if maintenance is NOT active */}
       {selectedProductId && !kitchenMaintenanceActive && (
@@ -1163,6 +1851,38 @@ export default function DesktopHomePage() {
           to {
             width: 0%;
           }
+        }
+        @keyframes desktopSantaGiftSplash {
+          0% {
+            opacity: 1;
+            transform: translate(0, 0) scale(0.5) rotate(0deg);
+          }
+          70% {
+            opacity: 1;
+          }
+          100% {
+            opacity: 0;
+            transform: translate(var(--dx, -140px), var(--dy, -110px)) scale(1.25) rotate(var(--rot, -65deg));
+          }
+        }
+        @keyframes desktopSantaFlowerSplash {
+          0% {
+            opacity: 1;
+            transform: translate(0, 0) scale(0.5);
+          }
+          70% {
+            opacity: 0.95;
+          }
+          100% {
+            opacity: 0;
+            transform: translate(var(--dx, -120px), var(--dy, -140px)) scale(1.3);
+          }
+        }
+        .desktop-santa-gift-splash {
+          animation: desktopSantaGiftSplash 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .desktop-santa-flower-splash {
+          animation: desktopSantaFlowerSplash 1.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
       `}</style>
     </div>

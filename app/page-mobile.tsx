@@ -106,6 +106,657 @@ const SOCIAL_HANDLES = [
   }
 ]
 
+/**
+ * 1. Falling Glowing Light Trails (Inspired by Image 1)
+ */
+function FallingChristmasLights() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let animationFrameId: number
+    let width = (canvas.width = canvas.parentElement?.clientWidth || window.innerWidth)
+    let height = (canvas.height = canvas.parentElement?.clientHeight || 280)
+
+    const handleResize = () => {
+      if (!canvas) return
+      width = canvas.width = canvas.parentElement?.clientWidth || window.innerWidth
+      height = canvas.height = canvas.parentElement?.clientHeight || 280
+    }
+
+    window.addEventListener('resize', handleResize)
+
+    const colors = [
+      { head: '#60a5fa', tail: 'rgba(59, 130, 246, 0)' },
+      { head: '#fbbf24', tail: 'rgba(245, 158, 11, 0)' },
+      { head: '#34d399', tail: 'rgba(16, 185, 129, 0)' },
+      { head: '#f87171', tail: 'rgba(239, 68, 68, 0)' },
+      { head: '#ffffff', tail: 'rgba(255, 255, 255, 0)' },
+    ]
+
+    interface Streak {
+      x: number
+      y: number
+      length: number
+      speed: number
+      width: number
+      color: { head: string; tail: string }
+    }
+
+    interface Star {
+      x: number
+      y: number
+      radius: number
+      alpha: number
+      delta: number
+    }
+
+    const streakCount = Math.min(28, Math.floor(width / 16))
+    const streaks: Streak[] = Array.from({ length: streakCount }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      length: 28 + Math.random() * 65,
+      speed: 1.0 + Math.random() * 1.8,
+      width: 1.2 + Math.random() * 1.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }))
+
+    const stars: Star[] = Array.from({ length: 36 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 0.6 + Math.random() * 1.2,
+      alpha: Math.random(),
+      delta: 0.015 + Math.random() * 0.02,
+    }))
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height)
+
+      stars.forEach((star) => {
+        star.alpha += star.delta
+        if (star.alpha >= 1 || star.alpha <= 0.15) {
+          star.delta = -star.delta
+        }
+        ctx.beginPath()
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha * 0.75})`
+        ctx.fill()
+      })
+
+      streaks.forEach((s) => {
+        s.y += s.speed
+        if (s.y - s.length > height) {
+          s.y = -15
+          s.x = Math.random() * width
+          s.color = colors[Math.floor(Math.random() * colors.length)]
+        }
+
+        const gradient = ctx.createLinearGradient(s.x, s.y - s.length, s.x, s.y)
+        gradient.addColorStop(0, s.color.tail)
+        gradient.addColorStop(0.75, s.color.head)
+        gradient.addColorStop(1, '#ffffff')
+
+        ctx.beginPath()
+        ctx.strokeStyle = gradient
+        ctx.lineWidth = s.width
+        ctx.lineCap = 'round'
+        ctx.moveTo(s.x, s.y - s.length)
+        ctx.lineTo(s.x, s.y)
+        ctx.stroke()
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(s.x, s.y, s.width * 1.6, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffffff'
+        ctx.shadowColor = s.color.head
+        ctx.shadowBlur = 10
+        ctx.fill()
+        ctx.restore()
+      })
+
+      animationFrameId = requestAnimationFrame(render)
+    }
+
+    render()
+
+    return () => {
+      cancelAnimationFrame(animationFrameId)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
+      aria-hidden="true"
+    />
+  )
+}
+
+/**
+ * 2. Static Standing Spiral Tree with Circular Blinking Lights (Inspired by Image 2)
+ */
+function GlowingSpiralTree() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let animationFrameId: number
+    const width = (canvas.width = 180)
+    const height = (canvas.height = 220)
+
+    const totalDots = 120
+    const turns = 5.0
+    const topY = 22
+    const bottomY = 200
+    const maxRadius = 68
+    const centerX = width / 2
+
+    let phase = 0
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height)
+      phase -= 0.08
+
+      const starPulse = 0.8 + Math.sin(phase * 1.5) * 0.2
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(centerX, topY - 7, 3 * starPulse, 0, Math.PI * 2)
+      ctx.fillStyle = '#fef08a'
+      ctx.shadowColor = '#facc15'
+      ctx.shadowBlur = 14
+      ctx.fill()
+      ctx.restore()
+
+      for (let strand = 0; strand < 2; strand++) {
+        const strandOffset = strand * Math.PI
+        const isGreen = strand === 0
+
+        for (let i = 0; i < totalDots; i++) {
+          const progress = i / totalDots
+          const angle = progress * turns * Math.PI * 2 + strandOffset
+          const radius = Math.pow(progress, 0.92) * maxRadius
+
+          const x = centerX + Math.cos(angle) * radius
+          const y = topY + progress * (bottomY - topY) + Math.sin(angle) * (radius * 0.16)
+          const depth = Math.sin(angle)
+
+          const wave = Math.sin(i * 0.28 + phase)
+          const blinkIntensity = Math.max(0.15, (wave + 1) / 2)
+          const depthScale = 0.65 + ((depth + 1) / 2) * 0.55
+
+          const dotRadius = (1.2 + blinkIntensity * 1.4) * depthScale
+          const alpha = (0.25 + blinkIntensity * 0.75) * (depth < 0 ? 0.55 : 1)
+
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(x, y, dotRadius, 0, Math.PI * 2)
+
+          if (isGreen) {
+            ctx.fillStyle =
+              blinkIntensity > 0.78
+                ? `rgba(167, 243, 208, ${alpha})`
+                : `rgba(16, 185, 129, ${alpha})`
+            ctx.shadowColor = '#10b981'
+          } else {
+            ctx.fillStyle =
+              blinkIntensity > 0.78
+                ? `rgba(254, 202, 202, ${alpha})`
+                : `rgba(239, 68, 68, ${alpha})`
+            ctx.shadowColor = '#ef4444'
+          }
+
+          ctx.shadowBlur = blinkIntensity > 0.65 ? 10 : 3
+          ctx.fill()
+          ctx.restore()
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(render)
+    }
+
+    render()
+
+    return () => cancelAnimationFrame(animationFrameId)
+  }, [])
+
+  return (
+    <div className="relative flex items-center justify-center select-none pointer-events-none">
+      <div className="absolute w-28 h-28 bg-emerald-500/15 rounded-full blur-2xl" />
+      <div className="absolute w-24 h-24 bg-red-500/15 rounded-full blur-xl translate-y-4" />
+      <canvas
+        ref={canvasRef}
+        className="w-[155px] h-auto relative z-10 drop-shadow-[0_0_12px_rgba(16,185,129,0.25)]"
+        aria-label="Glowing Spiral Christmas Tree"
+      />
+    </div>
+  )
+}
+
+interface BurstGiftItem {
+  id: number
+  dx: number
+  dy: number
+  rot: number
+  boxColor: string
+  ribbonColor: string
+}
+
+interface BurstFlowerBubbleItem {
+  id: number
+  dx: number
+  dy: number
+  petalColor: string
+  centerColor: string
+}
+
+/**
+ * 3. Larger, Hand-Draggable & Scroll-Walking Santa Claus with Tap Dance, Wave, Gift Boxes & Flower Bubbles
+ */
+function WalkingSantaCompanion() {
+  const santaGroupRef = useRef<SVGGElement | null>(null)
+  const leftLegRef = useRef<SVGGElement | null>(null)
+  const rightLegRef = useRef<SVGGElement | null>(null)
+  const leftArmRef = useRef<SVGGElement | null>(null)
+  const rightArmRef = useRef<SVGGElement | null>(null)
+
+  const lastScrollYRef = useRef<number>(0)
+  const walkEnergyRef = useRef<number>(0)
+  const danceTimerRef = useRef<number>(0)
+  const burstIdCounterRef = useRef<number>(1)
+
+  const dragStateRef = useRef<{
+    active: boolean
+    moved: boolean
+    startX: number
+    startY: number
+    originLeft: number
+    originTop: number
+  }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    originLeft: 0,
+    originTop: 0,
+  })
+
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [giftBurst, setGiftBurst] = useState<BurstGiftItem[]>([])
+  const [flowerBurst, setFlowerBurst] = useState<BurstFlowerBubbleItem[]>([])
+
+  const BOX_W = 144
+  const BOX_H = 148
+
+  useEffect(() => {
+    const clampPos = (left: number, top: number) => {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 390
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 844
+      const maxLeft = Math.max(8, vw - BOX_W - 8)
+      const maxTop = Math.max(88, vh - BOX_H - 16)
+      return {
+        left: Math.min(Math.max(8, left), maxLeft),
+        top: Math.min(Math.max(88, top), maxTop),
+      }
+    }
+
+    setPos((prev) => {
+      if (prev) return clampPos(prev.left, prev.top)
+      return clampPos(window.innerWidth - BOX_W - 10, window.innerHeight - BOX_H - 135)
+    })
+
+    const onResize = () => {
+      setPos((prev) => {
+        if (!prev) return null
+        return clampPos(prev.left, prev.top)
+      })
+    }
+
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const triggerCelebration = () => {
+    danceTimerRef.current = 1.0
+
+    const boxPalette = [
+      { box: '#ef4444', ribbon: '#facc15' },
+      { box: '#10b981', ribbon: '#fef08a' },
+      { box: '#3b82f6', ribbon: '#f8fafc' },
+      { box: '#f59e0b', ribbon: '#dc2626' },
+    ]
+    const flowerPalette = [
+      { petal: '#f472b6', center: '#fde047' },
+      { petal: '#c084fc', center: '#fef08a' },
+      { petal: '#fb7185', center: '#fef9c3' },
+      { petal: '#38bdf8', center: '#fef08a' },
+      { petal: '#fbbf24', center: '#ffffff' },
+    ]
+
+    const baseId = burstIdCounterRef.current
+    burstIdCounterRef.current += 20
+
+    const newGifts: BurstGiftItem[] = Array.from({ length: 4 }, (_, idx) => {
+      const palette = boxPalette[idx % boxPalette.length]
+      return {
+        id: baseId + idx,
+        dx: -28 - idx * 14 - Math.random() * 10,
+        dy: -24 - Math.random() * 28,
+        rot: -25 - Math.random() * 35,
+        boxColor: palette.box,
+        ribbonColor: palette.ribbon,
+      }
+    })
+
+    const newFlowers: BurstFlowerBubbleItem[] = Array.from({ length: 6 }, (_, idx) => {
+      const palette = flowerPalette[idx % flowerPalette.length]
+      return {
+        id: baseId + 10 + idx,
+        dx: -16 - (idx % 3) * 18 + (Math.random() - 0.5) * 14,
+        dy: -48 - idx * 8 - Math.random() * 14,
+        petalColor: palette.petal,
+        centerColor: palette.center,
+      }
+    })
+
+    setGiftBurst(newGifts)
+    setFlowerBurst(newFlowers)
+
+    window.setTimeout(() => {
+      setGiftBurst((prev) => prev.filter((item) => !newGifts.some((g) => g.id === item.id)))
+      setFlowerBurst((prev) => prev.filter((item) => !newFlowers.some((f) => f.id === item.id)))
+    }, 1450)
+  }
+
+  useEffect(() => {
+    let animationFrameId: number
+    let stepCycle = 0
+
+    const handleScroll = () => {
+      const currentY = window.scrollY || window.pageYOffset || 0
+      const delta = Math.abs(currentY - lastScrollYRef.current)
+      lastScrollYRef.current = currentY
+      walkEnergyRef.current = Math.min(2.0, walkEnergyRef.current + Math.min(1.0, delta * 0.025))
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+
+    const animate = () => {
+      walkEnergyRef.current *= 0.92
+      if (danceTimerRef.current > 0) {
+        danceTimerRef.current = Math.max(0, danceTimerRef.current - 0.0065)
+      }
+
+      const isDancing = danceTimerRef.current > 0
+      const speed = 0.055 + walkEnergyRef.current * 0.14 + (isDancing ? 0.16 : 0)
+      stepCycle += speed
+
+      const bobY =
+        Math.abs(Math.sin(stepCycle * 2)) * (2.6 + walkEnergyRef.current * 2.2 + (isDancing ? 4.5 : 0))
+      const swayX = isDancing ? Math.sin(stepCycle * 1.5) * 5 : 0
+      const tilt = isDancing
+        ? Math.sin(stepCycle * 2) * 5.5
+        : Math.sin(stepCycle) * (1.8 + walkEnergyRef.current * 1.5)
+      const legOffset = Math.sin(stepCycle * 2) * (3.2 + walkEnergyRef.current * 2.6 + (isDancing ? 3 : 0))
+
+      if (santaGroupRef.current) {
+        santaGroupRef.current.setAttribute(
+          'transform',
+          `translate(${72 + swayX}, ${112 - bobY}) rotate(${tilt})`
+        )
+      }
+
+      if (leftLegRef.current) {
+        leftLegRef.current.setAttribute('transform', `translate(0, ${legOffset})`)
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.setAttribute('transform', `translate(0, ${-legOffset})`)
+      }
+
+      if (leftArmRef.current && rightArmRef.current) {
+        if (isDancing) {
+          const wave = Math.sin(stepCycle * 5) * 20
+          leftArmRef.current.setAttribute('transform', `rotate(${-26 - wave}, -12, -23)`)
+          rightArmRef.current.setAttribute('transform', `rotate(${26 + wave}, 12, -23)`)
+        } else {
+          leftArmRef.current.setAttribute('transform', 'rotate(0, -12, -23)')
+          rightArmRef.current.setAttribute('transform', 'rotate(0, 12, -23)')
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(animate)
+    }
+
+    animate()
+
+    return () => {
+      cancelAnimationFrame(animationFrameId)
+      window.removeEventListener('scroll', handleScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onWindowPointerMove = (e: PointerEvent) => {
+      const ds = dragStateRef.current
+      if (!ds.active) return
+
+      const dx = e.clientX - ds.startX
+      const dy = e.clientY - ds.startY
+
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        ds.moved = true
+      }
+
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const nextLeft = Math.min(Math.max(8, ds.originLeft + dx), Math.max(8, vw - BOX_W - 8))
+      const nextTop = Math.min(Math.max(88, ds.originTop + dy), Math.max(88, vh - BOX_H - 16))
+
+      setPos({ left: nextLeft, top: nextTop })
+    }
+
+    const onWindowPointerUp = () => {
+      const ds = dragStateRef.current
+      if (!ds.active) return
+
+      const wasTap = !ds.moved
+      ds.active = false
+      setIsDragging(false)
+
+      if (wasTap) {
+        triggerCelebration()
+      }
+    }
+
+    window.addEventListener('pointermove', onWindowPointerMove)
+    window.addEventListener('pointerup', onWindowPointerUp)
+    window.addEventListener('pointercancel', onWindowPointerUp)
+
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerUp)
+      window.removeEventListener('pointercancel', onWindowPointerUp)
+    }
+  }, [])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pos) return
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originLeft: pos.left,
+      originTop: pos.top,
+    }
+    setIsDragging(true)
+  }
+
+  if (!pos) return null
+
+  return (
+    <div
+      onPointerDown={handlePointerDown}
+      style={{
+        left: `${pos.left}px`,
+        top: `${pos.top}px`,
+        touchAction: 'none',
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label="Drag Santa or tap for Christmas gifts and flowers"
+      className={`fixed z-30 select-none flex flex-col items-center cursor-grab active:cursor-grabbing transition-transform duration-150 ${
+        isDragging ? 'scale-105' : 'hover:scale-[1.03]'
+      }`}
+    >
+      {/* Badge placed right above Santa's head */}
+      <div className="bg-[#072d1d]/95 text-amber-300 border border-amber-400/50 backdrop-blur-sm text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-md -mb-2.5 tracking-wide whitespace-nowrap relative z-20">
+        Merry Christmas • Tap me!
+      </div>
+
+      <div className="relative w-[144px] h-[126px]">
+        <svg
+          viewBox="0 0 144 126"
+          width={144}
+          height={126}
+          className="w-full h-full drop-shadow-xl overflow-visible"
+          aria-hidden="true"
+        >
+          {/* Ground shadow */}
+          <ellipse cx="72" cy="119" rx="22" ry="4.2" fill="rgba(7, 45, 29, 0.28)" />
+
+          {/* Animated Santa Group */}
+          <g ref={santaGroupRef} transform="translate(72, 112)">
+            {/* Left & Right Walking Boots */}
+            <g ref={leftLegRef}>
+              <rect x="-11" y="-8" width="9" height="10" rx="3" fill="#4a2511" />
+              <rect x="-11.5" y="-10" width="10" height="3" rx="1.5" fill="#f8fafc" />
+            </g>
+            <g ref={rightLegRef}>
+              <rect x="2" y="-8" width="9" height="10" rx="3" fill="#4a2511" />
+              <rect x="1.5" y="-10" width="10" height="3" rx="1.5" fill="#f8fafc" />
+            </g>
+
+            {/* Red Coat Body */}
+            <rect x="-14.5" y="-31" width="29" height="23" rx="9.5" fill="#dc2626" />
+            <rect x="-1.8" y="-30" width="3.6" height="21.5" fill="#f8fafc" />
+            <rect x="-15.8" y="-11" width="31.6" height="4.2" rx="2.1" fill="#f8fafc" />
+
+            {/* Belt & Gold Buckle */}
+            <rect x="-14.8" y="-19" width="29.6" height="4.8" fill="#3f1d0b" />
+            <rect x="-4" y="-19.5" width="8" height="5.8" rx="1" fill="none" stroke="#facc15" strokeWidth="1.9" />
+
+            {/* Left Arm */}
+            <g ref={leftArmRef}>
+              <path
+                d="M -12 -25 Q -19 -17 -6 -20"
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <circle cx="-6" cy="-20" r="3.2" fill="#fbcfe8" />
+            </g>
+
+            {/* Right Arm */}
+            <g ref={rightArmRef}>
+              <path
+                d="M 12 -25 Q 19 -17 6 -20"
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <circle cx="6" cy="-20" r="3.2" fill="#fbcfe8" />
+            </g>
+
+            {/* Heart accent between hands */}
+            <circle cx="0" cy="-20.5" r="2.5" fill="#fb7185" />
+
+            {/* Face */}
+            <circle cx="0" cy="-39.5" r="11" fill="#fbcfe8" />
+            <circle cx="-6.2" cy="-37.8" r="2.6" fill="rgba(244, 114, 182, 0.55)" />
+            <circle cx="6.2" cy="-37.8" r="2.6" fill="rgba(244, 114, 182, 0.55)" />
+            <circle cx="0" cy="-38.5" r="2.5" fill="#fda4af" />
+
+            {/* Eyes */}
+            <circle cx="-4" cy="-41.2" r="1.7" fill="#1e293b" />
+            <circle cx="4" cy="-41.2" r="1.7" fill="#1e293b" />
+
+            {/* Beard & Mustache */}
+            <path d="M -10.5 -34 A 10.5 10.5 0 0 0 10.5 -34 Z" fill="#ffffff" />
+            <circle cx="-5" cy="-35.2" r="4.8" fill="#ffffff" />
+            <circle cx="5" cy="-35.2" r="4.8" fill="#ffffff" />
+
+            {/* Santa Hat */}
+            <path d="M -11 -46.5 Q 0 -65 16 -48.5 L 11 -45 Z" fill="#dc2626" />
+            <rect x="-12.2" y="-49" width="24.4" height="4.8" rx="2.4" fill="#f8fafc" />
+            <circle cx="17" cy="-48" r="4" fill="#f8fafc" />
+          </g>
+        </svg>
+
+        {/* Thrown Gift Boxes on Tap */}
+        {giftBurst.map((gift) => (
+          <div
+            key={gift.id}
+            style={
+              {
+                '--dx': `${gift.dx}px`,
+                '--dy': `${gift.dy}px`,
+                '--rot': `${gift.rot}deg`,
+              } as React.CSSProperties
+            }
+            className="santa-gift-fly pointer-events-none absolute right-6 top-14 z-30"
+          >
+            <svg viewBox="0 0 28 28" width={26} height={26} className="drop-shadow-md">
+              <rect x="4" y="8" width="20" height="17" rx="3" fill={gift.boxColor} />
+              <rect x="12.5" y="8" width="3" height="17" fill={gift.ribbonColor} />
+              <rect x="4" y="14.5" width="20" height="3" fill={gift.ribbonColor} />
+              <circle cx="10.5" cy="6.5" r="3" fill="none" stroke={gift.ribbonColor} strokeWidth="2" />
+              <circle cx="17.5" cy="6.5" r="3" fill="none" stroke={gift.ribbonColor} strokeWidth="2" />
+            </svg>
+          </div>
+        ))}
+
+        {/* Bubbling Flowers on Tap */}
+        {flowerBurst.map((bubble) => (
+          <div
+            key={bubble.id}
+            style={
+              {
+                '--dx': `${bubble.dx}px`,
+                '--dy': `${bubble.dy}px`,
+              } as React.CSSProperties
+            }
+            className="santa-flower-bubble pointer-events-none absolute right-5 top-10 z-30"
+          >
+            <svg viewBox="0 0 32 32" width={28} height={28} className="drop-shadow-sm">
+              <circle cx="16" cy="16" r="13.5" fill="rgba(255,255,255,0.35)" stroke="rgba(255,255,255,0.9)" strokeWidth="1.5" />
+              <circle cx="11.5" cy="11.5" r="3" fill="rgba(255,255,255,0.85)" />
+              <circle cx="16" cy="10.5" r="3.2" fill={bubble.petalColor} />
+              <circle cx="21" cy="14" r="3.2" fill={bubble.petalColor} />
+              <circle cx="19" cy="20" r="3.2" fill={bubble.petalColor} />
+              <circle cx="13" cy="20" r="3.2" fill={bubble.petalColor} />
+              <circle cx="11" cy="14" r="3.2" fill={bubble.petalColor} />
+              <circle cx="16" cy="16" r="3" fill={bubble.centerColor} />
+            </svg>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function MobileHomePage() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -119,10 +770,10 @@ export default function MobileHomePage() {
   const [showModal, setShowModal] = useState(false)
   const [currentHeroIndex, setCurrentHeroIndex] = useState(0)
   const [isSocialOpen, setIsSocialOpen] = useState(false)
-  
+
   // Storefront Pre-Order Status State
   const [isStoreLive, setIsStoreLive] = useState(true)
-  
+
   // Kitchen Maintenance Mode State
   const [kitchenMaintenanceActive, setKitchenMaintenanceActive] = useState(false)
   const [maintenanceModalOpen, setMaintenanceModalOpen] = useState(false)
@@ -159,7 +810,7 @@ export default function MobileHomePage() {
 
     window.addEventListener('storage', checkStoreStatus)
     window.addEventListener('deechoi_store_status_change', checkStoreStatus)
-    
+
     const statusInterval = setInterval(checkStoreStatus, 2000)
 
     fetchProducts()
@@ -359,7 +1010,6 @@ export default function MobileHomePage() {
   }
 
   const handleViewDetails = (productId: string) => {
-    // Intercept if Kitchen Maintenance Mode is ON
     if (kitchenMaintenanceActive) {
       setMaintenanceModalOpen(true)
       return
@@ -539,12 +1189,19 @@ export default function MobileHomePage() {
         </div>
       </div>
 
-      {/* 2. TOP BRAND HERO */}
-      <div className="bg-[#072d1d]">
+      {/* 2. TOP BRAND HERO WITH CHRISTMAS DESIGN */}
+      <div className="bg-gradient-to-b from-[#072d1d] via-[#052115] to-[#03140d] relative overflow-hidden">
         <WaitlistCountdownSection />
 
-        <section className="relative px-5 pt-4 pb-4 max-w-md mx-auto overflow-hidden min-h-[220px]">
-          <div className="relative z-10 space-y-3 max-w-[60%]">
+        <section className="relative px-5 pt-4 pb-5 max-w-md mx-auto overflow-hidden min-h-[250px]">
+          <FallingChristmasLights />
+
+          <div className="relative z-10 space-y-2.5 max-w-[58%]">
+            <div className="inline-flex items-center gap-1.5 bg-red-600/30 border border-red-400/40 backdrop-blur-sm rounded-full px-2.5 py-0.5 w-fit">
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              <span className="text-[10px] font-semibold text-amber-100">Christmas Special</span>
+            </div>
+
             <h1 className="text-3xl font-extrabold text-white leading-tight">
               Good Food.
               <br />
@@ -555,28 +1212,32 @@ export default function MobileHomePage() {
               <span className="font-serif italic font-normal underline decoration-amber-500">You.</span>
             </h1>
 
-            <p className="text-xs text-emerald-100/80 leading-relaxed pr-2">
-              Explore our delicious menu during the launch preview. Enjoy swift delivery across Port Harcourt.
+            <p className="text-xs text-emerald-100/85 leading-relaxed pr-1">
+              Celebrate Christmas with delicious meals delivered fast and fresh across Port Harcourt.
             </p>
           </div>
 
-          <div className="absolute right-[-15px] top-0 w-[58%] h-full pointer-events-none">
-            {HERO_IMAGES.map((item, index) => (
-              <div
-                key={item.src}
-                className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
-                  index === currentHeroIndex ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-                }`}
-              >
-                <Image
-                  src={item.src}
-                  alt={item.alt}
-                  fill
-                  className="object-contain object-right"
-                  priority={index === 0}
-                />
-              </div>
-            ))}
+          <div className="absolute right-[-6px] top-1 w-[46%] h-full pointer-events-none z-10 flex flex-col items-center justify-center">
+            <GlowingSpiralTree />
+
+            <div className="relative w-24 h-14 -mt-4">
+              {HERO_IMAGES.map((item, index) => (
+                <div
+                  key={item.src}
+                  className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
+                    index === currentHeroIndex ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                  }`}
+                >
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    fill
+                    className="object-contain object-center drop-shadow-lg"
+                    priority={index === 0}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="mt-4 bg-[#0a3a26]/90 border border-emerald-600/30 backdrop-blur-md rounded-2xl p-2.5 flex items-center gap-3 w-fit ml-auto shadow-lg relative z-10">
@@ -800,8 +1461,11 @@ export default function MobileHomePage() {
         </section>
       </main>
 
+      {/* Draggable & Scroll-Walking Santa Companion with Tap Celebration */}
+      <WalkingSantaCompanion />
+
       {/* Floating Action Social Bar */}
-      <div className="fixed right-4 bottom-24 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
+      <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
         <div className={`flex flex-col gap-2.5 items-end transition-all duration-300 ease-in-out pointer-events-auto ${isSocialOpen ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-90 pointer-events-none'}`}>
           {SOCIAL_HANDLES.map((handle, idx) => (
             <a
@@ -879,6 +1543,38 @@ export default function MobileHomePage() {
         @keyframes shrink {
           from { width: 100%; }
           to { width: 0%; }
+        }
+        @keyframes santaGiftFly {
+          0% {
+            opacity: 1;
+            transform: translate(0, 0) scale(0.6) rotate(0deg);
+          }
+          65% {
+            opacity: 1;
+          }
+          100% {
+            opacity: 0;
+            transform: translate(var(--dx, -40px), var(--dy, -35px)) scale(1.1) rotate(var(--rot, -35deg));
+          }
+        }
+        @keyframes santaFlowerBubble {
+          0% {
+            opacity: 1;
+            transform: translate(0, 0) scale(0.55);
+          }
+          60% {
+            opacity: 0.95;
+          }
+          100% {
+            opacity: 0;
+            transform: translate(var(--dx, -22px), var(--dy, -68px)) scale(1.15);
+          }
+        }
+        .santa-gift-fly {
+          animation: santaGiftFly 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .santa-flower-bubble {
+          animation: santaFlowerBubble 1.45s ease-out forwards;
         }
         .no-scrollbar {
           -ms-overflow-style: none;

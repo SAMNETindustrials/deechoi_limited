@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Utensils, Clock, X, AlertCircle } from 'lucide-react'
+import { ArrowRight, Utensils, Clock, AlertCircle, Sparkles } from 'lucide-react'
 
 interface ProductCardProps {
   id: string
@@ -36,7 +36,11 @@ export function ProductCard({
   const [isTimeValid, setIsTimeValid] = useState(true)
   const [isStoreLive, setIsStoreLive] = useState(true)
   const [mounted, setMounted] = useState(false)
-  const [showAlertModal, setShowAlertModal] = useState(false) // Custom modal state
+  const [showAlertModal, setShowAlertModal] = useState(false)
+
+  // Check if this card represents a Special Food Tray to route to 3D customizer page
+  const isTrayProduct = category === 'Special Food Trays'
+  const destinationHref = isTrayProduct ? `/store/tray/${id}` : `/product/${id}`
 
   const formatTime = (timeStr?: string | null) => {
     if (!timeStr) return ''
@@ -97,7 +101,7 @@ export function ProductCard({
 
     if (isStoreLive && isTimeBound && !isTimeValid) {
       e.preventDefault()
-      setShowAlertModal(true) // Triggers custom branded popup instead of browser alert()
+      setShowAlertModal(true)
     }
   }
 
@@ -107,7 +111,7 @@ export function ProductCard({
   return (
     <>
       <Link 
-        href={`/product/${id}`}
+        href={destinationHref}
         onClick={handleCardClick}
         className={`group block bg-white rounded-2xl sm:rounded-3xl border border-gray-100 overflow-hidden transition-all duration-300 flex flex-col justify-between ${
           isUnavailable 
@@ -135,7 +139,17 @@ export function ProductCard({
             </span>
           </div>
 
-          {!isStoreLive && mounted && inStock && (
+          {/* Special 3D Tray Badge Indicator */}
+          {isTrayProduct && (
+            <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-20">
+              <span className="bg-[#EAA823] text-[#0A2E1D] text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase shadow-md flex items-center gap-1">
+                <Sparkles className="w-3 h-3 fill-current" />
+                3D Tray Mode
+              </span>
+            </div>
+          )}
+
+          {!isStoreLive && mounted && inStock && !isTrayProduct && (
             <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-20">
               <span className="bg-amber-500 text-[#0A2E1D] text-[8px] sm:text-[9px] font-black px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full uppercase shadow-md flex items-center gap-1">
                 <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
@@ -197,7 +211,7 @@ export function ProductCard({
         </div>
       </Link>
 
-      {/* CUSTOM BRANDED MODAL (Replaces browser www.de-echoi.com says alert) */}
+      {/* CUSTOM BRANDED MODAL */}
       {showAlertModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-sm rounded-3xl bg-[#0A2E1D] border-2 border-[#EAA823]/40 p-6 text-white shadow-2xl space-y-4 text-center">
