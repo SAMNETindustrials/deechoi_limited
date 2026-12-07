@@ -32,7 +32,13 @@ import {
   HelpCircle,
   Truck,
   AlertTriangle,
-  Plane
+  Plane,
+  Cloud,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  Play
 } from 'lucide-react'
 
 import { ProductCard } from '@/components/storefront/product-card'
@@ -105,6 +111,471 @@ const SOCIAL_HANDLES = [
     color: 'bg-amber-500 hover:bg-amber-600 text-white'
   }
 ]
+
+/**
+ * Dancing Santa that moves smoothly to the rhythm/tone of the song while playing
+ */
+function SongRhythmDancingSanta({ isPlaying }: { isPlaying: boolean }) {
+  const santaRef = useRef<SVGGElement | null>(null)
+  const leftLegRef = useRef<SVGGElement | null>(null)
+  const rightLegRef = useRef<SVGGElement | null>(null)
+  const leftArmRef = useRef<SVGGElement | null>(null)
+  const rightArmRef = useRef<SVGGElement | null>(null)
+
+  useEffect(() => {
+    let rafId: number
+    let beatPhase = 0
+
+    const tick = () => {
+      // Tinny holiday melody tempo (~124 BPM feel when playing, gentle idle when paused)
+      const tempo = isPlaying ? 0.135 : 0.02
+      beatPhase += tempo
+
+      const bounce = isPlaying
+        ? Math.abs(Math.sin(beatPhase * 2)) * 10
+        : Math.abs(Math.sin(beatPhase)) * 2
+      const grooveX = isPlaying ? Math.sin(beatPhase) * 14 : Math.sin(beatPhase) * 3
+      const tilt = isPlaying ? Math.sin(beatPhase * 2) * 9 : Math.sin(beatPhase) * 2
+      const step = isPlaying ? Math.sin(beatPhase * 2) * 5 : 0
+      const armSwing = isPlaying ? Math.sin(beatPhase * 4) * 28 : Math.sin(beatPhase) * 6
+
+      if (santaRef.current) {
+        santaRef.current.setAttribute(
+          'transform',
+          `translate(${84 + grooveX}, ${126 - bounce}) rotate(${tilt})`
+        )
+      }
+      if (leftLegRef.current) {
+        leftLegRef.current.setAttribute('transform', `translate(0, ${step})`)
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.setAttribute('transform', `translate(0, ${-step})`)
+      }
+      if (leftArmRef.current) {
+        leftArmRef.current.setAttribute('transform', `rotate(${-24 - armSwing}, -13, -24)`)
+      }
+      if (rightArmRef.current) {
+        rightArmRef.current.setAttribute('transform', `rotate(${24 + armSwing}, 13, -24)`)
+      }
+
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [isPlaying])
+
+  return (
+    <div className="pointer-events-none absolute bottom-10 inset-x-0 z-20 flex justify-center">
+      <svg
+        viewBox="0 0 168 138"
+        width={168}
+        height={138}
+        className="w-40 h-32 drop-shadow-[0_10px_18px_rgba(6,78,59,0.28)] overflow-visible"
+        aria-hidden="true"
+      >
+        <ellipse cx="84" cy="131" rx="28" ry="5" fill="rgba(6, 95, 70, 0.22)" />
+
+        <g ref={santaRef} transform="translate(84, 126)">
+          {/* Boots */}
+          <g ref={leftLegRef}>
+            <rect x="-12" y="-9" width="10" height="11" rx="3.5" fill="#4a2511" />
+            <rect x="-12.5" y="-11" width="11" height="3" rx="1.5" fill="#ffffff" />
+          </g>
+          <g ref={rightLegRef}>
+            <rect x="2" y="-9" width="10" height="11" rx="3.5" fill="#4a2511" />
+            <rect x="1.5" y="-11" width="11" height="3" rx="1.5" fill="#ffffff" />
+          </g>
+
+          {/* Suit */}
+          <rect x="-16" y="-34" width="32" height="25" rx="10" fill="#dc2626" />
+          <rect x="-2" y="-33" width="4" height="23.5" fill="#ffffff" />
+          <rect x="-17.5" y="-12" width="35" height="4.5" rx="2.2" fill="#ffffff" />
+
+          {/* Belt */}
+          <rect x="-16.2" y="-21" width="32.4" height="5" fill="#3f1d0b" />
+          <rect
+            x="-4.5"
+            y="-21.5"
+            width="9"
+            height="6"
+            rx="1.2"
+            fill="none"
+            stroke="#facc15"
+            strokeWidth="2"
+          />
+
+          {/* Dancing Arms */}
+          <g ref={leftArmRef}>
+            <path
+              d="M -14 -27 Q -24 -36 -21 -22"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+            <circle cx="-21" cy="-21" r="3.6" fill="#fbcfe8" />
+          </g>
+          <g ref={rightArmRef}>
+            <path
+              d="M 14 -27 Q 24 -36 21 -22"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+            <circle cx="21" cy="-21" r="3.6" fill="#fbcfe8" />
+          </g>
+
+          {/* Head & Cheerful Face */}
+          <circle cx="0" cy="-43" r="12" fill="#fbcfe8" />
+          <circle cx="-6.8" cy="-41" r="2.8" fill="rgba(244, 114, 182, 0.55)" />
+          <circle cx="6.8" cy="-41" r="2.8" fill="rgba(244, 114, 182, 0.55)" />
+          <circle cx="0" cy="-42" r="2.6" fill="#fda4af" />
+          <circle cx="-4.3" cy="-44.8" r="1.8" fill="#1e293b" />
+          <circle cx="4.3" cy="-44.8" r="1.8" fill="#1e293b" />
+
+          {/* Beard */}
+          <path d="M -11.5 -37 A 11.5 11.5 0 0 0 11.5 -37 Z" fill="#ffffff" />
+          <circle cx="-5.5" cy="-38.5" r="5.2" fill="#ffffff" />
+          <circle cx="5.5" cy="-38.5" r="5.2" fill="#ffffff" />
+
+          {/* Santa Hat */}
+          <path d="M -12 -50.5 Q 0 -70 18 -52.5 L 12 -49 Z" fill="#dc2626" />
+          <rect x="-13.5" y="-53" width="27" height="5" rx="2.5" fill="#ffffff" />
+          <circle cx="19" cy="-52" r="4.3" fill="#ffffff" />
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+/**
+ * Soft Green & Cloud Blended Welcome
+ * - Starts unmuted on open (user can mute anytime)
+ * - Video edges blend softly into soft green & cloud background
+ * - Tap video to pause / tap again to play
+ * - Top Replay button restarts from 0:00 and toggles active replay mode
+ * - Dancing Santa moves to the song rhythm with no "Almost there" text
+ */
+function ChristmasCloudTinnyWelcome({
+  isOpen,
+  onClose,
+  videoSrc = '/video_1.mp4',
+}: {
+  isOpen: boolean
+  onClose: () => void
+  videoSrc?: string
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [fadingOut, setFadingOut] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isMuted, setIsMuted] = useState(false)
+  const [replayActive, setReplayActive] = useState(false)
+  const [needsUserGesture, setNeedsUserGesture] = useState(false)
+
+  const dismissWelcome = () => {
+    setFadingOut(true)
+    window.setTimeout(() => {
+      setFadingOut(false)
+      onClose()
+    }, 450)
+  }
+
+  useEffect(() => {
+    if (!isOpen) return
+    setFadingOut(false)
+    setNeedsUserGesture(false)
+
+    const vid = videoRef.current
+    if (!vid) return
+
+    vid.currentTime = 0
+    vid.muted = false
+    setIsMuted(false)
+
+    const attemptPlay = async () => {
+      try {
+        await vid.play()
+        setIsPlaying(true)
+        setNeedsUserGesture(false)
+      } catch {
+        setIsPlaying(false)
+        setNeedsUserGesture(true)
+      }
+    }
+
+    if (vid.readyState >= 2) {
+      attemptPlay()
+    } else {
+      vid.addEventListener('canplay', attemptPlay, { once: true })
+    }
+
+    return () => {
+      vid.removeEventListener('canplay', attemptPlay)
+    }
+  }, [isOpen])
+
+  const handleVideoTap = async (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation()
+    const vid = videoRef.current
+    if (!vid) return
+
+    if (vid.paused || vid.ended) {
+      if (vid.ended) vid.currentTime = 0
+      try {
+        await vid.play()
+        setIsPlaying(true)
+        setNeedsUserGesture(false)
+      } catch {
+        setIsPlaying(false)
+      }
+    } else {
+      vid.pause()
+      setIsPlaying(false)
+    }
+  }
+
+  const handleToggleSound = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    const vid = videoRef.current
+    const nextMuted = !isMuted
+    setIsMuted(nextMuted)
+    if (vid) {
+      vid.muted = nextMuted
+      if (!nextMuted && (vid.paused || vid.ended)) {
+        if (vid.ended) vid.currentTime = 0
+        try {
+          await vid.play()
+          setIsPlaying(true)
+          setNeedsUserGesture(false)
+        } catch {
+          // Ignore play interruption
+        }
+      }
+    }
+  }
+
+  const handleTopReplayClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    const vid = videoRef.current
+    setFadingOut(false)
+    setReplayActive(true)
+    if (!vid) return
+
+    vid.currentTime = 0
+    vid.muted = isMuted
+    try {
+      await vid.play()
+      setIsPlaying(true)
+      setNeedsUserGesture(false)
+    } catch {
+      setIsPlaying(false)
+      setNeedsUserGesture(true)
+    }
+  }
+
+  const handleVideoEnded = () => {
+    setIsPlaying(false)
+    if (replayActive && videoRef.current) {
+      videoRef.current.currentTime = 0
+      videoRef.current.muted = isMuted
+      videoRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {})
+      return
+    }
+    dismissWelcome()
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Christmas Cloud Welcome"
+      className={`fixed inset-0 z-50 w-screen h-screen flex flex-col items-center justify-center overflow-hidden transition-opacity duration-500 ${
+        fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+      style={{
+        background:
+          'linear-gradient(180deg, #cde7da 0%, #e3f2ea 50%, #f1f7f4 100%)',
+      }}
+    >
+      <style jsx>{`
+        @keyframes cloudDriftSlow {
+          0% {
+            transform: translateX(-8%) translateY(0px);
+          }
+          50% {
+            transform: translateX(8%) translateY(-5px);
+          }
+          100% {
+            transform: translateX(-8%) translateY(0px);
+          }
+        }
+        @keyframes cloudFloatGentle {
+          0%,
+          100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-8px);
+          }
+        }
+        .cloud-drift {
+          animation: cloudDriftSlow 18s ease-in-out infinite;
+        }
+        .cloud-float {
+          animation: cloudFloatGentle 6s ease-in-out infinite;
+        }
+        .soft-cloud-video-blend {
+          -webkit-mask-image: radial-gradient(
+            ellipse 78% 82% at 50% 50%,
+            rgba(0, 0, 0, 1) 56%,
+            rgba(0, 0, 0, 0.72) 78%,
+            rgba(0, 0, 0, 0) 100%
+          );
+          mask-image: radial-gradient(
+            ellipse 78% 82% at 50% 50%,
+            rgba(0, 0, 0, 1) 56%,
+            rgba(0, 0, 0, 0.72) 78%,
+            rgba(0, 0, 0, 0) 100%
+          );
+        }
+      `}</style>
+
+      {/* Soft Green & Cloud Backdrop */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(167,243,208,0.55),rgba(236,253,245,0.25)_65%,transparent_100%)]" />
+        <div className="cloud-drift absolute top-12 left-3 text-emerald-100/85">
+          <Cloud className="w-36 h-20 fill-white/85" />
+        </div>
+        <div
+          className="cloud-drift absolute top-20 right-3 text-emerald-200/80"
+          style={{ animationDelay: '-6s' }}
+        >
+          <Cloud className="w-40 h-24 fill-emerald-50/85" />
+        </div>
+        <div className="cloud-float absolute -bottom-8 -left-6 text-white">
+          <Cloud className="w-44 h-28 fill-white/95" />
+        </div>
+        <div
+          className="cloud-float absolute -bottom-10 left-1/3 text-emerald-50"
+          style={{ animationDelay: '-2.5s' }}
+        >
+          <Cloud className="w-48 h-32 fill-white" />
+        </div>
+        <div
+          className="cloud-float absolute -bottom-8 -right-6 text-white"
+          style={{ animationDelay: '-4s' }}
+        >
+          <Cloud className="w-44 h-28 fill-white/95" />
+        </div>
+      </div>
+
+      {/* Top Controls: Mute/Unmute, Replay Toggle & Skip */}
+      <div className="relative z-10 w-full px-4 pt-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={handleToggleSound}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/75 hover:bg-emerald-950 text-white text-xs font-semibold backdrop-blur-xs transition cursor-pointer"
+        >
+          {isMuted ? (
+            <>
+              <VolumeX className="w-3.5 h-3.5 text-amber-300" />
+              <span>Muted</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Sound On</span>
+            </>
+          )}
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleTopReplayClick}
+            aria-pressed={replayActive}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-xs transition cursor-pointer border ${
+              replayActive
+                ? 'bg-emerald-700 text-white border-emerald-800'
+                : 'bg-white/85 hover:bg-white text-emerald-950 border-emerald-900/15'
+            }`}
+            title="Restart video and keep replay active"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{replayActive ? 'Replay On' : 'Replay'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              dismissWelcome()
+            }}
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-emerald-950/80 hover:bg-emerald-950 text-white text-xs font-semibold backdrop-blur-xs transition cursor-pointer"
+          >
+            <span>Skip</span>
+            <SkipForward className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Full-Screen Soft-Blended Video (Tap to Pause / Play) */}
+      <div
+        onClick={handleVideoTap}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault()
+            handleVideoTap(e as unknown as React.MouseEvent<HTMLDivElement>)
+          }
+        }}
+        aria-label={isPlaying ? 'Tap video to pause' : 'Tap video to play'}
+        className="relative z-10 flex-1 w-full h-full flex items-center justify-center overflow-hidden soft-cloud-video-blend cursor-pointer select-none"
+      >
+        <video
+          ref={videoRef}
+          src={videoSrc}
+          playsInline
+          preload="auto"
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={handleVideoEnded}
+          className="w-full h-full object-cover"
+        />
+
+        {/* Soft green & cloud edge wash so borders blend smoothly into the page */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(167, 243, 208, 0.08) 45%, rgba(209, 250, 229, 0.35) 82%, rgba(236, 253, 245, 0.72) 100%)',
+          }}
+        />
+
+        {needsUserGesture && !isPlaying && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
+            <span className="w-14 h-14 rounded-full bg-emerald-800/90 text-white flex items-center justify-center shadow-lg">
+              <Play className="w-6 h-6 fill-current ml-0.5" />
+            </span>
+            <span className="text-xs font-bold text-emerald-950 bg-white/85 backdrop-blur-xs px-3 py-1 rounded-full shadow-xs">
+              Tap to Play Song &amp; Video
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Santa Dancing to the Song Tone */}
+      <SongRhythmDancingSanta isPlaying={isPlaying} />
+    </div>
+  )
+}
 
 /**
  * 1. Falling Glowing Light Trails (Inspired by Image 1)
@@ -619,7 +1090,6 @@ function WalkingSantaCompanion() {
         isDragging ? 'scale-105' : 'hover:scale-[1.03]'
       }`}
     >
-      {/* Badge placed right above Santa's head */}
       <div className="bg-[#072d1d]/95 text-amber-300 border border-amber-400/50 backdrop-blur-sm text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-md -mb-2.5 tracking-wide whitespace-nowrap relative z-20">
         Merry Christmas • Tap me!
       </div>
@@ -632,12 +1102,9 @@ function WalkingSantaCompanion() {
           className="w-full h-full drop-shadow-xl overflow-visible"
           aria-hidden="true"
         >
-          {/* Ground shadow */}
           <ellipse cx="72" cy="119" rx="22" ry="4.2" fill="rgba(7, 45, 29, 0.28)" />
 
-          {/* Animated Santa Group */}
           <g ref={santaGroupRef} transform="translate(72, 112)">
-            {/* Left & Right Walking Boots */}
             <g ref={leftLegRef}>
               <rect x="-11" y="-8" width="9" height="10" rx="3" fill="#4a2511" />
               <rect x="-11.5" y="-10" width="10" height="3" rx="1.5" fill="#f8fafc" />
@@ -647,16 +1114,13 @@ function WalkingSantaCompanion() {
               <rect x="1.5" y="-10" width="10" height="3" rx="1.5" fill="#f8fafc" />
             </g>
 
-            {/* Red Coat Body */}
             <rect x="-14.5" y="-31" width="29" height="23" rx="9.5" fill="#dc2626" />
             <rect x="-1.8" y="-30" width="3.6" height="21.5" fill="#f8fafc" />
             <rect x="-15.8" y="-11" width="31.6" height="4.2" rx="2.1" fill="#f8fafc" />
 
-            {/* Belt & Gold Buckle */}
             <rect x="-14.8" y="-19" width="29.6" height="4.8" fill="#3f1d0b" />
             <rect x="-4" y="-19.5" width="8" height="5.8" rx="1" fill="none" stroke="#facc15" strokeWidth="1.9" />
 
-            {/* Left Arm */}
             <g ref={leftArmRef}>
               <path
                 d="M -12 -25 Q -19 -17 -6 -20"
@@ -668,7 +1132,6 @@ function WalkingSantaCompanion() {
               <circle cx="-6" cy="-20" r="3.2" fill="#fbcfe8" />
             </g>
 
-            {/* Right Arm */}
             <g ref={rightArmRef}>
               <path
                 d="M 12 -25 Q 19 -17 6 -20"
@@ -680,32 +1143,26 @@ function WalkingSantaCompanion() {
               <circle cx="6" cy="-20" r="3.2" fill="#fbcfe8" />
             </g>
 
-            {/* Heart accent between hands */}
             <circle cx="0" cy="-20.5" r="2.5" fill="#fb7185" />
 
-            {/* Face */}
             <circle cx="0" cy="-39.5" r="11" fill="#fbcfe8" />
             <circle cx="-6.2" cy="-37.8" r="2.6" fill="rgba(244, 114, 182, 0.55)" />
             <circle cx="6.2" cy="-37.8" r="2.6" fill="rgba(244, 114, 182, 0.55)" />
             <circle cx="0" cy="-38.5" r="2.5" fill="#fda4af" />
 
-            {/* Eyes */}
             <circle cx="-4" cy="-41.2" r="1.7" fill="#1e293b" />
             <circle cx="4" cy="-41.2" r="1.7" fill="#1e293b" />
 
-            {/* Beard & Mustache */}
             <path d="M -10.5 -34 A 10.5 10.5 0 0 0 10.5 -34 Z" fill="#ffffff" />
             <circle cx="-5" cy="-35.2" r="4.8" fill="#ffffff" />
             <circle cx="5" cy="-35.2" r="4.8" fill="#ffffff" />
 
-            {/* Santa Hat */}
             <path d="M -11 -46.5 Q 0 -65 16 -48.5 L 11 -45 Z" fill="#dc2626" />
             <rect x="-12.2" y="-49" width="24.4" height="4.8" rx="2.4" fill="#f8fafc" />
             <circle cx="17" cy="-48" r="4" fill="#f8fafc" />
           </g>
         </svg>
 
-        {/* Thrown Gift Boxes on Tap */}
         {giftBurst.map((gift) => (
           <div
             key={gift.id}
@@ -728,7 +1185,6 @@ function WalkingSantaCompanion() {
           </div>
         ))}
 
-        {/* Bubbling Flowers on Tap */}
         {flowerBurst.map((bubble) => (
           <div
             key={bubble.id}
@@ -760,6 +1216,8 @@ function WalkingSantaCompanion() {
 export default function MobileHomePage() {
   const searchParams = useSearchParams()
   const router = useRouter()
+
+  const [showCloudWelcome, setShowCloudWelcome] = useState(true)
 
   const [products, setProducts] = useState<Product[]>([])
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([])
@@ -1059,6 +1517,12 @@ export default function MobileHomePage() {
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans relative">
       <EventPromoModal />
 
+      {/* Full-Screen Soft Green & Cloud Blended Christmas Welcome */}
+      <ChristmasCloudTinnyWelcome
+        isOpen={showCloudWelcome}
+        onClose={() => setShowCloudWelcome(false)}
+      />
+
       {/* 1. STICKY TOP APP HEADER & MR. TELL SMART SEARCH */}
       <div className="sticky top-0 z-40 w-full bg-[#072d1d] shadow-md border-b border-[#EAA823]/25">
         <StorefrontHeader />
@@ -1141,6 +1605,15 @@ export default function MobileHomePage() {
                 <Sparkles className="w-3 h-3" />
                 <span>Ask:</span>
               </span>
+
+              <button
+                type="button"
+                onClick={() => setShowCloudWelcome(true)}
+                className="bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 px-2.5 py-1 rounded-full border border-sky-400/30 flex-shrink-0 cursor-pointer whitespace-nowrap transition flex items-center gap-1 active:scale-95"
+              >
+                <Cloud className="w-2.5 h-2.5 text-sky-300" />
+                <span>Cloud Song</span>
+              </button>
 
               <button
                 type="button"
